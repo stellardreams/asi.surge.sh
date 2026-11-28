@@ -231,21 +231,54 @@
         </section>
 
         <section id="strategy-visualization" class="glass-card" style="margin-top: 4rem; overflow: auto;">
-            <h2 style="text-align: center; margin-bottom: 2rem;">Strategic Overview</h2>
+            <h2 style="text-align: center; margin-bottom: 0.5rem;">Strategic Architecture & Requirements Graph</h2>
+            <p style="text-align: center; max-width: 800px; margin: 0 auto 2rem; color: var(--text-gray);">
+                Unified system topology mapping foundational governance principles directly to verified engineering architectures.
+            </p>
             <div class="mermaid" style="display: flex; justify-content: center;">
                 graph TD
-                A["I. Orbital Stewardship"] -->|"Secures Commons"| B["II. Interplanetary Foundations"]
-                B -->|"Infrastructure Backbone"| C["IV. Global Prosperity"]
-                C -->|"Move Industry Off-World"| D["Biosphere Healing & Abundance"]
-                B -->|"Resources & Connectivity"| E["III. Planetary Life Support"]
-                E -->|"Organ Mfg & Agriculture"| F["Biological Scarcity Elimination"]
+                    subgraph GOV["Strategic Governance Frameworks"]
+                        A["I. Orbital Stewardship"]
+                        B["II. Interplanetary Foundations"]
+                        E["III. Planetary Life Support"]
+                        C["IV. Global Prosperity"]
+                    end
 
-                style A fill:#020c1b,stroke:#64ffda,color:#fff
-                style B fill:#020c1b,stroke:#64ffda,color:#fff
-                style C fill:#020c1b,stroke:#64ffda,color:#fff
-                style D fill:#112240,stroke:#64ffda,color:#64ffda,stroke-width:4px
-                style E fill:#020c1b,stroke:#64ffda,color:#fff
-                style F fill:#112240,stroke:#64ffda,color:#64ffda,stroke-width:4px
+                    subgraph ENG["Delivered Engineering Architectures (FEA Verified)"]
+                        P1["AMU Orbital Manufacturing<br/>(plan-amu-orbital)"]
+                        P3["Asteroid Regolith Sintering<br/>(plan-regolith-self-replication)"]
+                        P2["Surface Habitats & STRIDER-M<br/>(plan-amu-surface)"]
+                        P4["The New Manna Machine<br/>(plan-earthen-bio-habitats)"]
+                        P5["Global Food Security<br/>(plan-food-security)"]
+                    end
+
+                    A -->|"In-Situ Defense"| P3
+                    A -->|"Microgravity Core"| P1
+                    B -->|"Autonomous Spines"| P1
+                    B -->|"Planetary Mobility"| P2
+                    E -->|"Sub-Zero Biomes"| P4
+                    E -->|"Crisis ECLSS"| P5
+                    C -->|"Heavy Industry Off-World"| P1
+                    C -->|"Localized Sovereignty"| P5
+
+                    P1 -->|"Autonomous Production"| DEST["Decentralized Space Infrastructure & Biosphere Abundance"]
+                    P2 -->|"Polar & Regolith Habitation"| DEST
+                    P3 -->|"Closed-Loop Replication"| DEST
+                    P4 -->|"Abundant Nutrition"| DEST
+                    P5 -->|"Biosphere Regeneration"| DEST
+
+                    style GOV fill:#020c1b,stroke:#64ffda,stroke-width:1px,color:#ccd6f6
+                    style ENG fill:#071426,stroke:#64ffda,stroke-width:1px,color:#ccd6f6
+                    style DEST fill:#112240,stroke:#64ffda,stroke-width:3px,color:#64ffda
+                    style A fill:#0a192f,stroke:#64ffda,color:#fff
+                    style B fill:#0a192f,stroke:#64ffda,color:#fff
+                    style C fill:#0a192f,stroke:#64ffda,color:#fff
+                    style E fill:#0a192f,stroke:#64ffda,color:#fff
+                    style P1 fill:#172a45,stroke:#64ffda,color:#fff
+                    style P2 fill:#172a45,stroke:#64ffda,color:#fff
+                    style P3 fill:#172a45,stroke:#64ffda,color:#fff
+                    style P4 fill:#172a45,stroke:#64ffda,color:#fff
+                    style P5 fill:#172a45,stroke:#64ffda,color:#fff
             </div>
         </section>
 
