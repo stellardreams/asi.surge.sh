@@ -71,13 +71,29 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(archive, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8"
     )
 
+    strider_archive = build_archive(
+        get_plugin("strider-m-100"),
+        targets,
+        population_size=args.population,
+        generations=args.generations,
+        seed=args.seed,
+        generated_at=args.generated_at,
+    )
+    validate_archive(strider_archive)
+    (out_dir / "strider_m_archive.json").write_text(
+        json.dumps(strider_archive, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8"
+    )
+
     for key, bucket in archive["profiles"].items():
         stats = bucket["stats"]
         print(
             f"{key}: evaluated={stats['total_evaluated']} qualified={stats['qualified_count']} "
             f"pareto={stats['pareto_count']} coverage={stats['map_elites_coverage']}"
         )
-    print(f"wrote {out_dir / 'environments.json'} and {out_dir / 'manna_vault_archive.json'}")
+    print(
+        f"wrote {out_dir / 'environments.json'}, {out_dir / 'manna_vault_archive.json'}, "
+        f"and {out_dir / 'strider_m_archive.json'}"
+    )
     return 0
 
 

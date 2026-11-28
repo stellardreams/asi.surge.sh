@@ -3,7 +3,8 @@
 
   const state = {
     environments: null,
-    archive: null,
+    archives: {},
+    activeInvention: "manna-vault-119",
     activeProfile: "arctic_permafrost",
     activePreset: "lunar_0.16g",
     generation: 0,
@@ -69,14 +70,21 @@
   }
 
   function getActiveCandidates() {
-    const key = getArchiveKey();
+    const key = `${state.activeInvention}:${getArchiveKey()}`;
     if (state.liveCandidatesByKey[key]) {
       return state.liveCandidatesByKey[key];
     }
-    if (!state.archive || !state.archive.profiles || !state.archive.profiles[key]) {
+    const arch = state.archives[state.activeInvention];
+    const pkey = getArchiveKey();
+    if (!arch || !arch.profiles || !arch.profiles[pkey]) {
       return [];
     }
-    return state.archive.profiles[key].candidates || [];
+    return arch.profiles[pkey].candidates || [];
+  }
+
+  function getFunctionalScore(fitness) {
+    const fo = fitness.objectives.functional_output;
+    return fo.crop_yield_kg_yr ?? fo.payload_kg ?? fo.score ?? 0;
   }
 
   function clamp(val, lo, hi) {
@@ -267,7 +275,7 @@
   function runLiveEvolutionStep() {
     const env = getActiveEnvironment();
     if (!env) return;
-    const key = getArchiveKey();
+    const key = `${state.activeInvention}:${getArchiveKey()}`;
     const current = [...getActiveCandidates()];
     if (current.length === 0) return;
 
@@ -365,7 +373,7 @@
     if (candidates.length === 0) return;
 
     const xs = candidates.map((c) => c.fitness.objectives.mass_embodied_energy.embodied_energy_mj);
-    const ys = candidates.map((c) => c.fitness.objectives.functional_output.crop_yield_kg_yr);
+    const ys = candidates.map((c) => getFunctionalScore(c.fitness));
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs) || minX + 1;
     const minY = Math.min(...ys);
@@ -374,7 +382,7 @@
     state.canvasPoints = [];
     for (const c of candidates) {
       const xVal = c.fitness.objectives.mass_embodied_energy.embodied_energy_mj;
-      const yVal = c.fitness.objectives.functional_output.crop_yield_kg_yr;
+      const yVal = getFunctionalScore(c.fitness);
       const px = pad.left + ((xVal - minX) / Math.max(1e-6, maxX - minX)) * plotW;
       const py = h - pad.bottom - ((yVal - minY) / Math.max(1e-6, maxY - minY)) * plotH;
 
@@ -432,7 +440,7 @@
       ["Embodied Energy", `${obj.mass_embodied_energy.embodied_energy_mj.toLocaleString()} MJ`],
       ["Fabrication Time", `${obj.fabrication_time_hr.value} hr`],
       ["Durability (MTBF)", `${obj.durability_mtbf_hr.value.toLocaleString()} hr`],
-      ["Crop Yield", `${obj.functional_output.crop_yield_kg_yr.toLocaleString()} kg/yr`],
+      ["Functional Output", `${getFunctionalScore(selected.fitness).toLocaleString()} ${obj.functional_output.unit || ""}`],
     ];
     document.getElementById("objectives-grid").innerHTML = objItems
       .map(
@@ -466,7 +474,7 @@
           <td>${o.mass_embodied_energy.embodied_energy_mj.toLocaleString()}</td>
           <td>${o.fabrication_time_hr.value}</td>
           <td>${o.durability_mtbf_hr.value.toLocaleString()}</td>
-          <td>${o.functional_output.crop_yield_kg_yr.toLocaleString()}</td>
+          <td>${getFunctionalScore(c.fitness).toLocaleString()}</td>
         </tr>`;
       })
       .join("");
@@ -491,6 +499,19 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll(".btn-invention").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeInvention = btn.dataset.invention;
+        document.querySelectorAll(".btn-invention").forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", String(active));
+        });
+        state.selectedCandidateId = null;
+        renderAll();
+      });
+    });
+
     document.querySelectorAll(".btn-profile").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.activeProfile = btn.dataset.profile;
@@ -556,12 +577,14 @@
 
   async function init() {
     bindEvents();
-    const [envRes, archRes] = await Promise.all([
+    const [envRes, mannaRes, striderRes] = await Promise.all([
       fetch("./data/environments.json"),
       fetch("./data/manna_vault_archive.json"),
+      fetch("./data/strider_m_archive.json"),
     ]);
     state.environments = await envRes.json();
-    state.archive = await archRes.json();
+    state.archives["manna-vault-119"] = await mannaRes.json();
+    state.archives["strider-m-100"] = await striderRes.json();
     renderAll();
   }
 

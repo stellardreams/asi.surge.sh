@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from invention_lab.plugins.base import InventionPlugin, MapElitesAxisSpec, ParameterSpec
 from invention_lab.plugins.manna_vault import MannaVaultPlugin
+from invention_lab.plugins.strider_m import StriderMPlugin
 
 
 class UnknownPluginError(KeyError, ValueError):
@@ -40,12 +41,14 @@ def list_plugins() -> list[str]:
     return sorted(_PLUGIN_REGISTRY.keys())
 
 
-# Auto-register Manna Vault (#119) as the Phase 1 reference plugin.
+# Auto-register Manna Vault (#119) and STRIDER-M (#100) plugins.
 register_plugin(MannaVaultPlugin())
+register_plugin(StriderMPlugin())
 
 __all__ = [
     "InventionPlugin",
     "MannaVaultPlugin",
+    "StriderMPlugin",
     "MapElitesAxisSpec",
     "ParameterSpec",
     "UnknownPluginError",
