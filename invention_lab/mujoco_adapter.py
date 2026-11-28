@@ -66,7 +66,7 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         is_corner = is_front or is_rear
         for yi in ys:
             idx += 1
-            side = "l" if yi < 0 else "r"
+            side = "r" if yi < 0 else "l"
             wname = f"wheel_{idx}_{side}"
             j_susp = f"susp_{idx}_{side}"
             j_steer = f"steer_{idx}_{side}"
