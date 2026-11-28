@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import argparse
 import heapq
+import json
 import math
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -360,7 +363,8 @@ def _compute_skid_steer_ctrl(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run STRIDER-M (#100) in 3D MuJoCo")
-    parser.add_argument("--mode", choices=("viewer", "video"), default="viewer")
+    parser.add_argument("--mode", choices=("viewer", "remote", "video"), default="viewer")
+    parser.add_argument("--port", type=int, default=8765, help="Local HTTP port for --mode remote")
     parser.add_argument(
         "--profile",
         choices=("arctic_permafrost", "equatorial_arid", "lunar_martian"),
@@ -380,6 +384,171 @@ def main(argv: list[str] | None = None) -> int:
 
     model = mujoco.MjModel.from_xml_string(xml_str)
     data = mujoco.MjData(model)
+
+    if args.mode == "remote":
+        from mujoco import viewer as mj_viewer  # type: ignore[import-not-found]
+
+        remote_lock = threading.Lock()
+        remote_cmd: dict[str, object] = {
+            "fwd": 0.0,
+            "steer": 0.0,
+            "until": 0.0,
+            "action": None,
+            "carrying": -1,
+            "delivered": 0,
+        }
+        latest_state: dict[str, object] = {"status": "starting"}
+
+        class RemoteHandler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *a: object) -> None:
+                return
+
+            def do_GET(self) -> None:
+                if self.path == "/state":
+                    with remote_lock:
+                        body = json.dumps(latest_state).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def do_POST(self) -> None:
+                if self.path == "/cmd":
+                    length = int(self.headers.get("Content-Length", "0"))
+                    payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                    with remote_lock:
+                        if payload.get("action") == "stop":
+                            remote_cmd["fwd"] = 0.0
+                            remote_cmd["steer"] = 0.0
+                            remote_cmd["until"] = 0.0
+                            remote_cmd["action"] = None
+                        else:
+                            if "fwd" in payload:
+                                remote_cmd["fwd"] = float(payload["fwd"])
+                            if "steer" in payload:
+                                remote_cmd["steer"] = max(-0.52, min(0.52, float(payload["steer"])))
+                            if "duration" in payload:
+                                remote_cmd["until"] = float(latest_state.get("sim_t", 0.0)) + float(payload["duration"])
+                            if "action" in payload:
+                                remote_cmd["action"] = str(payload["action"])
+                        resp = json.dumps({"ok": True, "cmd": remote_cmd}).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(resp)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), RemoteHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        print(f"Remote AI bridge listening on http://127.0.0.1:{args.port} (GET /state, POST /cmd)")
+
+        with mj_viewer.launch_passive(model, data) as viewer:
+            viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+            viewer.cam.trackbodyid = model.body("chassis").id
+            viewer.cam.distance = 8.5
+            viewer.cam.elevation = -26.0
+            viewer.cam.azimuth = 135.0
+            step_count = 0
+            while viewer.is_running():
+                step_start = time.time()
+                sim_t = float(data.time)
+                with remote_lock:
+                    active = sim_t < float(remote_cmd["until"])
+                    fwd = float(remote_cmd["fwd"]) if active else 0.0
+                    steer = float(remote_cmd["steer"]) if active else 0.0
+                    action = remote_cmd["action"]
+                    carrying = int(remote_cmd["carrying"])
+                    if action == "pickup" and carrying < 0:
+                        best_c, best_d = -1, 4.0
+                        for ci in range(3):
+                            sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"beacon_cargo_{ci}")
+                            if sid >= 0:
+                                d = math.hypot(
+                                    float(data.site_xpos[sid][0]) - float(data.qpos[0]),
+                                    float(data.site_xpos[sid][1]) - float(data.qpos[1]),
+                                )
+                                if d < best_d:
+                                    best_c, best_d = ci, d
+                        if best_c >= 0:
+                            remote_cmd["carrying"] = best_c
+                            print(f"[REMOTE] CORA-M picked up cargo_{best_c}!")
+                        remote_cmd["action"] = None
+                    elif action == "drop" and carrying >= 0:
+                        drop_x, drop_y, drop_z = DEST_DROP_SPOTS[carrying % len(DEST_DROP_SPOTS)]
+                        j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
+                        if j_id >= 0:
+                            qadr, vadr = model.jnt_qposadr[j_id], model.jnt_dofadr[j_id]
+                            data.qpos[qadr : qadr + 3] = [drop_x, drop_y, drop_z]
+                            data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
+                            data.qvel[vadr : vadr + 6] = 0.0
+                        remote_cmd["delivered"] = int(remote_cmd["delivered"]) + 1
+                        remote_cmd["carrying"] = -1
+                        print(f"[REMOTE] CORA-M dropped cargo_{carrying} ({remote_cmd['delivered']}/3)!")
+                        remote_cmd["action"] = None
+                    carrying = int(remote_cmd["carrying"])
+
+                ctrls = []
+                for i in range(model.nu):
+                    name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
+                    if name == "cora_act_yaw":
+                        ctrls.append(STOWED_CORA_POSE[0])
+                    elif name == "cora_act_shoulder":
+                        ctrls.append(STOWED_CORA_POSE[1])
+                    elif name == "cora_act_elbow":
+                        ctrls.append(STOWED_CORA_POSE[2])
+                    elif name == "cora_act_wrist":
+                        ctrls.append(STOWED_CORA_POSE[3])
+                    elif name.startswith("steer_f_"):
+                        ctrls.append(steer)
+                    elif name.startswith("steer_r_"):
+                        ctrls.append(-steer)
+                    else:
+                        ctrls.append(fwd)
+                data.ctrl[:] = ctrls
+
+                if carrying >= 0:
+                    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
+                    tool_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cora_toolhead")
+                    if j_id >= 0 and tool_id >= 0:
+                        qadr, vadr = model.jnt_qposadr[j_id], model.jnt_dofadr[j_id]
+                        data.qpos[qadr : qadr + 3] = data.xpos[tool_id] + [0.0, 0.0, -0.18]
+                        data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
+                        data.qvel[vadr : vadr + 6] = 0.0
+
+                mujoco.mj_step(model, data)
+                step_count += 1
+                if step_count % 4 == 0:
+                    qw, qx, qy, qz = (float(data.qpos[3]), float(data.qpos[4]), float(data.qpos[5]), float(data.qpos[6]))
+                    yaw_deg = math.degrees(math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz)))
+                    beacons = {}
+                    for bname in ("beacon_cargo_0", "beacon_cargo_1", "beacon_cargo_2", "beacon_dest"):
+                        sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, bname)
+                        if sid >= 0:
+                            beacons[bname] = [round(float(data.site_xpos[sid][0]), 2), round(float(data.site_xpos[sid][1]), 2)]
+                    with remote_lock:
+                        latest_state.update(
+                            {
+                                "sim_t": round(sim_t, 2),
+                                "pos": [round(float(data.qpos[0]), 2), round(float(data.qpos[1]), 2)],
+                                "yaw_deg": round(yaw_deg, 1),
+                                "speed": round(math.hypot(float(data.qvel[0]), float(data.qvel[1])), 2),
+                                "carrying": carrying,
+                                "delivered": remote_cmd["delivered"],
+                                "beacons": beacons,
+                                "lidar_16": [round(float(d), 2) for d in data.sensordata[:16]],
+                            }
+                        )
+                    viewer.sync()
+                dt = model.opt.timestep - (time.time() - step_start)
+                if dt > 0:
+                    time.sleep(dt)
+        server.shutdown()
+        return 0
 
     if args.mode == "viewer":
         from mujoco import viewer as mj_viewer  # type: ignore[import-not-found]
