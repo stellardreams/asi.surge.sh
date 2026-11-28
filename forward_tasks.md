@@ -11,33 +11,23 @@
 ```text
 ╔════════════════════════════════════════════════════════════════════════════╗
 ║  ┌──────────────────────────────────────────────────────────────────────┐  ║
-║  │ ⏰ TIMESTAMP: 2026-11-03 18:35 EST / 23:35 UTC                       │  ║
-║  │ 🎯 PRIMARY TARGET: TASK-FEA-SHOWCASE-DOC-05                         │  ║
+║  │ ⏰ TIMESTAMP: 2026-11-27 23:10 EST / 04:10 UTC                       │  ║
+║  │ 🎯 PRIMARY TARGET: TASK-SIT-MAP-63                                   │  ║
 ║  │    Assignee: AGY (Gemini 3.8 Flash) & @genidma                       │  ║
 ║  │    Branch Sync: main & main-dev in sync                              │  ║
 ║  │    Active Repo: https://github.com/stellardreams/asi.surge.sh        │  ║
-║  │    Deliverable: amu.html & plans.html multiphysics FEA showcase      │  ║
-║  │    Parent Trackers: #5, #100, #116, #119, #123                       │  ║
-║  │    In-Issue Search String ➡️ : 'Engineering Deliverable Summary — #5' │  ║
+║  │    Deliverable: SIT governance & requirements graph reconciliation   │  ║
+║  │    Parent Trackers: #63                                              │  ║
+║  │    In-Issue Search String ➡️ : 'TASK-SIT-MAP-63'                     │  ║
 ║  │    Focus Scope:                                                      │  ║
-║  │      • Mars–Jupiter, Regolith, STRIDER-M & Manna Vault FEA galleries │  ║
-║  │      • Andy Grove "Only the Paranoid Survive" Bionic Hull Sentry     │  ║
-║  │      • Living blueprint spec cards in plans.html                     │  ║
+║  │      • Reconcile high-level SIT governance graph with delivered plans│  ║
+║  │      • Link Mermaid graph in plans.html & governance-requirements    │  ║
+║  │      • Connect nodes to plan-amu-orbital/surface/regolith/manna/food │  ║
 ║  └──────────────────────────────────────────────────────────────────────┘  ║
 ╚════════════════════════════════════════════════════════════════════════════╝
-╔═════════════════════════════════════════════════════╗
-║  ┌───────────────────────────────────────────────┐  ║
-║  │ 🎯 NEXT PRIORITY 1: TASK-SIT-MAP-63           │  ║
-║  └───────────────────────────────────────────────┘  ║
-╚═════════════════════════════════════════════════════╝
 ```
 
-#### 🎯 PRIMARY TARGET: TASK-FEA-SHOWCASE-DOC-05
-- **Lineage**: [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) · [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) · [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) · [#119](https://github.com/stellardreams/asi.surge.sh/issues/119) · [#123](https://github.com/stellardreams/asi.surge.sh/issues/123)
-- **In-Issue Search String ➡️** : `'Engineering Deliverable Summary — #5'`
-- **Assignee**: `AGY` (`Gemini 3.8 Flash`) & `@genidma`
-
-#### 🎯 NEXT PRIORITY 1: TASK-SIT-MAP-63
+#### 🎯 PRIMARY TARGET: TASK-SIT-MAP-63
 - **Lineage**: [#63](https://github.com/stellardreams/asi.surge.sh/issues/63) (`plans.html` & `amu.html` Showcase Reconciliation)
 - **In-Issue Search String ➡️** : `'TASK-SIT-MAP-63'`
 - **Assignee**: `AGY` (`Gemini 3.8 Flash`) & `@genidma`
@@ -48,8 +38,8 @@
 
 | Priority | Task ID | Description | Status | Target |
 | :---: | :--- | :--- | :---: | :--- |
-| 🥇 | **TASK-FEA-SHOWCASE-DOC-05** | Document Mars–Jupiter coupled FEA (#5), Sintered Regolith Shield FEA (#116), `STRIDER-M` `316L` Turret Collar FEA (#100), Manna Vault FEA (#119), & Andy Grove Bionic Hull Sentry Daemon in web showcase *(Gemini 3.8 Flash Low)* | 🟢 `ACTIVE` | [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) / [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) / [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) / `amu.html` / `plans.html` |
-| 🥈 | **TASK-SIT-MAP-63** | Map high-level SIT governance and requirements graph to concrete plans and website `plans.html` *(Gemini 3.8 Flash Low)* | 🟡 `QUEUED` | [#63](https://github.com/stellardreams/asi.surge.sh/issues/63) / `plans.html` |
+| 🥇 | **TASK-SIT-MAP-63** | Map high-level SIT governance and requirements graph to concrete plans and website `plans.html` *(Gemini 3.8 Flash Low)* | 🟢 `ACTIVE` | [#63](https://github.com/stellardreams/asi.surge.sh/issues/63) / `plans.html` / `governance-requirements.html` |
+| 🥈 | **TASK-FEA-SHOWCASE-DOC-05** | Document Mars–Jupiter coupled FEA (#5), Sintered Regolith Shield FEA (#116), `STRIDER-M` `316L` Turret Collar FEA (#100), Manna Vault FEA (#119), & Andy Grove Bionic Hull Sentry Daemon in web showcase *(Gemini 3.8 Flash Low)* | 🏁 `DONE` | [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) / [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) / [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) / `amu.html` / `plans.html` |
 | 3️⃣ | **TASK-AMU-SURFACE-01** | AMU-Surface habitat modules, `NEMA 4X / IEC IP66-IP68` `316L` enclosures, sub-zero anti-adfreeze latches & `STRIDER-M` v2 turret collar coupled FEA delivered | 🏁 `DONE` | [`plans/plan-amu-surface.md`](plans/plan-amu-surface.md) / [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) / [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) |
 | 4️⃣ | **TASK-REGOLITH-SAFEGUARD-116**| AMU Self-Replication Protocol: In-Situ Asteroid Regolith Manufacturing, Step 0 Gate, `TLA+` Proof & Coupled FEA delivered | 🏁 `DONE` | [`plans/plan-regolith-self-replication-safeguard.md`](plans/plan-regolith-self-replication-safeguard.md) / [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) |
 | 5️⃣ | **TASK-AMU-ORBITAL-01** | AMU Orbital manufacturing, MIL-STD-461G cryo umbilicals & Mars–Jupiter coupled FEA delivered | 🏁 `DONE` | [`plans/plan-amu-orbital.md`](plans/plan-amu-orbital.md) / [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) |
@@ -62,6 +52,8 @@
 ---
 
 ### 🏆 Recently Completed Milestones
+
+- [x] **Multiphysics FEA Showcase, Living Blueprint Cards & Andy Grove Sentry Dedication Delivered (`TASK-FEA-SHOWCASE-DOC-05`)**: Integrated deep-space hull FEA (`amu_orbital_fea.png`) and sintered asteroid regolith shield FEA (`regolith_sintering_fea.png`) on `amu.html` (Option B), dedicated the Andy Grove Sentry Layer on `index.html`, added 5 living blueprint cards with visual thumbnails & verified FoS metrics to `plans.html`, and embedded visual header banners in `plan-amu-surface.md` and `plan-food-security.md`. Merged to `main` and deployed live to Surge (`7c37929`). Issues #5, #100, #116, #119, #123. ✅
 
 - [x] **AMU-Surface Habitat Blueprint, Sub-Zero `NEMA 4X / IEC IP66-IP68` `316L` Enclosures, Anti-Adfreeze Latches & `STRIDER-M` v2 Turret Collar Coupled FEA Delivered (`TASK-AMU-SURFACE-01`)**: Authored [`plans/plan-amu-surface.md`](plans/plan-amu-surface.md) unifying the pressurized surface vault shelter ([`amu_surface_habitat_v1.scad`](cad_and_blender/openscad/amu_surface/amu_surface_habitat_v1.scad), $2.5\text{ m}$ sintered regolith dome, $\text{CO}_2$ thermosiphon piles), the standalone mobile tracked AMU ([`amu_mobile_surface_solo_v2_1.scad`](cad_and_blender/openscad/amu_surface/amu_mobile_surface_solo_v2_1.scad), $19.19\text{ kPa} \le 25.0\text{ kPa}$ ground pressure, $\text{FoS} = 1.30$), and the `STRIDER-M` v2 transporter ([`strider_m_transporter_v2.scad`](cad_and_blender/openscad/amu_surface/strider_m_transporter_v2.scad), $6.92\text{ kPa}$ ground pressure, $\text{FoS} = 3.61$, 4x A-frame spider outriggers). Specified laser-welded $3.0\text{ mm}$ `316L` (`UNS S31603`) `NEMA 4X / IEC IP66-IP68` enclosures, `MIL-STD-461G` 360° braided coaxial umbilical raceways (`BeCu` iris glands, $R_{\text{bond}} < 1.0\text{ m}\Omega$), and `PTFE + 15% MoS₂` anti-adfreeze dog liners ($\tau_{\text{ice}} < 18\text{ kPa}$) + $180\text{ W}$ electro-thermal / $28\text{ kHz}$ ultrasonic ice-shakers (#100 Comment `6530228137`). Solved the coupled 3D `hex20` FEA of the `STRIDER-M` v2 `316L` turret docking collar in FieldCraft `v0.7.0` ([`amu_surface_habitat_strider_sim.json`](cad_and_blender/tangency_eval/amu_surface_habitat_strider_sim.json): $+25^\circ\text{C}$ bore to $-125^\circ\text{C}$ polar rim, mid-wall $T = -59.4756^\circ\text{C}$, peak $\sigma_{\text{vM}} = 297.90\text{ MPa}$ on `G-10 CR` radial thrust mount, $\text{FoS}_y = 1.63, \text{FoS}_u = 3.16$) and updated [`cad_and_blender/REGISTRY.md`](cad_and_blender/REGISTRY.md) (#101). Issues #100 and #5 kept OPEN pending review. ✅
 
@@ -87,8 +79,8 @@
 
 | ID | Task Description | Scope / Context | Parent / Origin | Status |
 |:---|:---|:---|:---|:---|
-| 🔄 **TASK-FEA-SHOWCASE-DOC-05** | **Multiphysics FEA & Bionic Sentry Web/Doc Integration** *(Gemini 3.8 Flash Low)* | Integrate Mars–Jupiter coupled FEA (`amu_orbital_fea.png`, `amu_orbital_thermal_fea.png`), Sintered Regolith Shield FEA (`regolith_sintering_fea.png`), `STRIDER-M` `316L` Turret Collar FEA (`amu_surface_strider_fea.png`), Manna Vault FEA (`manna_vault_fea.png`), and Andy Grove Bionic Hull Sentry Daemon across `amu.html` and `plans.html`. | • Tracked in: [#5](https://github.com/stellardreams/asi.surge.sh/issues/5), [#100](https://github.com/stellardreams/asi.surge.sh/issues/100), [#116](https://github.com/stellardreams/asi.surge.sh/issues/116), [#119](https://github.com/stellardreams/asi.surge.sh/issues/119), [#123](https://github.com/stellardreams/asi.surge.sh/issues/123)<br>• Target: `amu.html`, `plans.html` | 🟢 `ACTIVE` |
-| 🔄 **TASK-SIT-MAP-63** | **SIT High-Level Graph Reconciliation** *(Gemini 3.8 Flash Low)* | Re-link graph nodes to targeted plan files (`plan-amu-orbital.md`, `plan-amu-surface.md`, `plan-regolith-self-replication-safeguard.md`, `plan-food-security.md`, `plan-earthen-bio-habitats.md`) and update live `plans.html` showcase. | • Tracked in: [#63](https://github.com/stellardreams/asi.surge.sh/issues/63)<br>• Target: `plans.html` & `plans/` | 🟡 `QUEUED` |
+| 🔄 **TASK-SIT-MAP-63** | **SIT High-Level Graph Reconciliation** *(Gemini 3.8 Flash Low)* | Reconcile and link high-level SIT governance and requirements graph to concrete plans (`plan-amu-orbital.md`, `plan-amu-surface.md`, `plan-regolith-self-replication-safeguard.md`, `plan-food-security.md`, `plan-earthen-bio-habitats.md`) and update live `plans.html` showcase. | • Tracked in: [#63](https://github.com/stellardreams/asi.surge.sh/issues/63)<br>• Target: `plans.html` & `governance-requirements.html` | 🟢 `ACTIVE` |
+| 🏁 **TASK-FEA-SHOWCASE-DOC-05** | **Multiphysics FEA & Bionic Sentry Web/Doc Integration** | Integrated deep-space hull FEA, sintered regolith shield FEA, Andy Grove Sentry dedication, and 5 living blueprint cards across `amu.html` and `plans.html`. Deployed to Surge. | • Tracked in: [#5](https://github.com/stellardreams/asi.surge.sh/issues/5), [#100](https://github.com/stellardreams/asi.surge.sh/issues/100), [#116](https://github.com/stellardreams/asi.surge.sh/issues/116), [#119](https://github.com/stellardreams/asi.surge.sh/issues/119), [#123](https://github.com/stellardreams/asi.surge.sh/issues/123)<br>• Target: `amu.html`, `plans.html` | 🏁 `DONE` |
 | 🏁 **TASK-AMU-SURFACE-01** | **AMU-Surface Habitat Modules & `STRIDER-M` Sub-Zero Hardening** | Pressurized surface modules, $2.5\text{ m}$ regolith shielding dome, ceiling-to-rover airlock, `STRIDER-M` sub-zero anti-adfreeze deck latches, `NEMA 4X / IEC IP66-IP68` `316L` enclosures, and `STRIDER-M` `316L` turret collar coupled FEA delivered. | • Parent Trackers: [#97](https://github.com/stellardreams/asi.surge.sh/issues/97) (Closed), [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) (Open), [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) (Open)<br>• Target: [`plans/plan-amu-surface.md`](plans/plan-amu-surface.md) | 🏁 `DONE` |
 | 🏁 **TASK-REGOLITH-SAFEGUARD-116**| **AMU Regolith Self-Replication & Step 0 Gate** | Step 0 astrobiological intercept gate, MOE/Mond carbonyl refining, `CLASS_A/B/C` `SiC` eFuse partitioning, `AMUSelfReplicationSafeguard.tla` `TLA+` proof, and Sintered Regolith Shield coupled FEA delivered. | • Tracked in: [#116](https://github.com/stellardreams/asi.surge.sh/issues/116)<br>• Target: [`plans/plan-regolith-self-replication-safeguard.md`](plans/plan-regolith-self-replication-safeguard.md) | 🏁 `DONE` |
 | 🏁 **TASK-AMU-ORBITAL-01** | **AMU Orbital Manufacturing Architecture** | Autonomous in-space fabrication, beam welding, toolhead changer, microgravity metallurgy, MIL-STD-461G 360° braided cryogenic umbilical harness, and Mars–Jupiter coupled FEA delivered. | • Tracked in: [#5](https://github.com/stellardreams/asi.surge.sh/issues/5)<br>• Target: [`plans/plan-amu-orbital.md`](plans/plan-amu-orbital.md) | 🏁 `DONE` |
