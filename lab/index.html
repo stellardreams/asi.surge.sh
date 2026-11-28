@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>General Invention Lab — Evolutionary Simulation Playground | ASI</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="lab-header">
+    <div class="header-brand">
+      <span class="badge">PHASE 1 • ZERO-BACKEND</span>
+      <h1>General Invention Lab</h1>
+      <p class="subtitle">Invention-Agnostic Evolutionary Simulation Playground · Reference Plugin: <strong>Manna Vault (#119)</strong></p>
+    </div>
+    <nav class="header-nav" aria-label="Site navigation">
+      <a href="../index.html">Home</a>
+      <a href="../plans.html">Plans</a>
+      <a href="../amu.html">AMU</a>
+    </nav>
+  </header>
+
+  <main class="lab-main">
+    <section class="control-bar" aria-label="Environment and Evolution Controls">
+      <div class="control-group">
+        <span class="control-label">Environment Profile</span>
+        <div class="profile-buttons" role="group" aria-label="Environment Profile Switcher">
+          <button type="button" class="btn-profile active" data-profile="arctic_permafrost" aria-pressed="true">Arctic Permafrost</button>
+          <button type="button" class="btn-profile" data-profile="equatorial_arid" aria-pressed="false">Equatorial / Arid</button>
+          <button type="button" class="btn-profile" data-profile="lunar_martian" aria-pressed="false">Lunar / Martian</button>
+        </div>
+      </div>
+
+      <div class="control-group" id="preset-group" hidden>
+        <span class="control-label">Body Preset</span>
+        <div class="preset-buttons" role="group" aria-label="Lunar or Martian Body Preset">
+          <button type="button" class="btn-preset active" data-preset="lunar_0.16g" aria-pressed="true">Lunar 0.16g</button>
+          <button type="button" class="btn-preset" data-preset="martian_0.38g" aria-pressed="false">Martian 0.38g</button>
+        </div>
+      </div>
+
+      <div class="control-group actions-group">
+        <span class="control-label">Evolution &amp; Export</span>
+        <div class="action-buttons">
+          <button type="button" id="btn-evolve" class="btn-primary">Run Evolution</button>
+          <button type="button" id="btn-export-genome" class="btn-secondary">Export genome.json</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="telemetry-strip" aria-label="Environment Telemetry">
+      <div class="telemetry-header">
+        <div>
+          <h2 id="env-name">Loading environment…</h2>
+          <p id="env-desc" class="muted"></p>
+        </div>
+        <div class="run-status">
+          <span class="stat-pill">Generation: <strong id="stat-generation">0</strong></span>
+          <span class="stat-pill">Candidates: <strong id="stat-candidates">0</strong></span>
+          <span class="stat-pill">Qualified: <strong id="stat-qualified">0</strong></span>
+          <span class="stat-pill">Pareto Front: <strong id="stat-pareto">0</strong></span>
+        </div>
+      </div>
+      <div class="telemetry-grid" id="env-telemetry"></div>
+    </section>
+
+    <section class="workspace-grid">
+      <div class="panel pareto-panel">
+        <div class="panel-header">
+          <h3>Pareto Trade-Offs (Embodied Energy vs. Crop Yield)</h3>
+          <span class="panel-meta">Click any point or table row to inspect</span>
+        </div>
+        <canvas id="pareto-canvas" width="640" height="320" aria-label="Pareto frontier scatter plot"></canvas>
+        <div class="legend">
+          <span><i class="dot dot-pareto"></i> Pareto Qualified</span>
+          <span><i class="dot dot-qualified"></i> Qualified</span>
+          <span><i class="dot dot-disqualified"></i> Disqualified</span>
+          <span><i class="dot dot-selected"></i> Selected</span>
+        </div>
+      </div>
+
+      <div class="panel inspector-panel">
+        <div class="panel-header">
+          <h3>Selected Candidate &amp; Hard Survival Gates</h3>
+          <span id="selected-status-badge" class="status-badge">—</span>
+        </div>
+        <div id="selected-meta" class="selected-meta">Select a candidate to inspect its genome and survival gates.</div>
+        <div class="gates-grid" id="gates-grid"></div>
+        <div class="objectives-grid" id="objectives-grid"></div>
+        <details class="genome-details">
+          <summary>Genome Parameters &amp; Materials</summary>
+          <pre id="genome-preview" class="code-preview"></pre>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel table-panel">
+      <div class="panel-header">
+        <h3>Evaluated Candidates</h3>
+        <div class="filter-controls">
+          <label class="checkbox-label">
+            <input type="checkbox" id="filter-qualified" />
+            Qualified only
+          </label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="candidates-table" id="candidates-table">
+          <thead>
+            <tr>
+              <th>Genome ID</th>
+              <th>Status</th>
+              <th>Structural (FoS)</th>
+              <th>Thermal (°C)</th>
+              <th>Radiation (mSv/yr)</th>
+              <th>Dust Seal</th>
+              <th>Embodied Energy (MJ)</th>
+              <th>Fab Time (hr)</th>
+              <th>MTBF (hr)</th>
+              <th>Crop Yield (kg/yr)</th>
+            </tr>
+          </thead>
+          <tbody id="candidates-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lab-footer">
+    <span>General Invention Lab · Contract v1.0.0 (`genome.json` → `environment.json` → `fitness.json`) · 100% Static Client-Side Execution</span>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
+

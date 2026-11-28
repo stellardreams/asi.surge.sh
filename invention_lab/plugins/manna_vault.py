@@ -462,7 +462,7 @@ class MannaVaultPlugin(InventionPlugin):
                 "seed": int(seed),
                 "parent_ids": [],
                 "origin": "seed",
-                "notes": "Baseline Manna Vault (#119) configuration (zero insect farming)",
+                "notes": "Baseline Manna Vault (#119) configuration (plant-only closed-loop aeroponics)",
             },
         }
 
@@ -649,8 +649,9 @@ class MannaVaultPlugin(InventionPlugin):
                 )
 
         expected_param_names = set(self._param_map.keys())
+        optional_param_names = {"active_thermal_loop"}
         actual_param_names = set(params.keys())
-        for missing in sorted(expected_param_names - actual_param_names):
+        for missing in sorted((expected_param_names - optional_param_names) - actual_param_names):
             errors.append(f"genome.parameters: missing required Manna Vault parameter '{missing}'")
         for extra in sorted(actual_param_names - expected_param_names):
             errors.append(f"genome.parameters: unexpected parameter '{extra}' for Manna Vault")
@@ -708,7 +709,7 @@ class MannaVaultPlugin(InventionPlugin):
         stages = int(p["seal_stages"])
         pitch = float(p["buttress_pitch_m"])
         binder = float(p["geopolymer_binder_pct"])
-        active = bool(p["active_thermal_loop"])
+        active = bool(p.get("active_thermal_loop", True))
 
         shell = PRIMARY_SHELL_CATALOG[mats["primary_shell"]]
         liner = INNER_LINER_CATALOG[mats["inner_liner"]]
@@ -1043,8 +1044,8 @@ class MannaVaultPlugin(InventionPlugin):
                     "score": _r(crop_yield_kg_yr, 2),
                     "unit": "kg_yr",
                     "direction": "maximize",
-                    "crop_mode": "aeroponic_polyculture_zero_insect",
-                    "insect_farming_policy": "excluded",
+                    "crop_mode": "aeroponic_polyculture_plant_only",
+                    "biota_policy": "plant_only_closed_loop",
                 },
             },
             "descriptors": {
