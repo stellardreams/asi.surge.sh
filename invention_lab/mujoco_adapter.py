@@ -117,8 +117,8 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         f'    <geom name="fence_e" type="box" pos="12 0 0.6" size="0.18 12.2 0.6" rgba="0.75 0.28 0.22 1"/>\n'
         f'    <geom name="fence_w" type="box" pos="-12 0 0.6" size="0.18 12.2 0.6" rgba="0.75 0.28 0.22 1"/>\n'
         f'    <!-- Varied obstacle zones inside the arena -->\n'
-        f'    <geom name="ridge_east" type="box" pos="5.5 0.0 0.06" size="0.55 2.4 0.06" rgba="0.55 0.45 0.35 1"/>\n'
-        f'    <geom name="ramp_north" type="box" pos="0.0 6.0 0.08" size="2.2 0.75 0.08" euler="0.12 0 0" rgba="0.48 0.52 0.58 1"/>\n'
+        f'    <geom name="ridge_east" type="box" pos="5.5 0.0 0.04" size="0.65 2.4 0.04" rgba="0.55 0.45 0.35 1"/>\n'
+        f'    <geom name="ramp_north" type="box" pos="0.0 6.0 0.06" size="2.2 0.85 0.06" euler="0.10 0 0" rgba="0.48 0.52 0.58 1"/>\n'
         f'    <geom name="rock_nw_1" type="sphere" pos="-5.0 5.0 0.04" size="0.22" rgba="0.45 0.42 0.38 1"/>\n'
         f'    <geom name="rock_nw_2" type="sphere" pos="-6.0 4.2 0.05" size="0.26" rgba="0.42 0.39 0.35 1"/>\n'
         f'    <geom name="bump_south" type="box" pos="0.0 -5.5 0.07" size="2.4 0.5 0.07" rgba="0.58 0.48 0.34 1"/>\n'
@@ -132,6 +132,13 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         f'    <geom name="hazard_boulder_3" type="sphere" pos="0.5 1.8 0.22" size="0.48" rgba="0.85 0.45 0.12 1"/>\n'
         f'    <body name="chassis" pos="0 0 {z0:.4f}">\n'
         f'      <freejoint name="chassis_free"/>\n'
+        f'      <camera name="front_cam" pos="{half_x + 0.08:.4f} 0 {half_z + 0.36:.4f}" '
+        f'xyaxes="0 -1 0 0.25 0 0.97" fovy="65"/>\n'
+        f'      <site name="lidar_l2" pos="{half_x + 0.05:.4f} 0.35 0.12" euler="0 1.5708 0.70" size="0.03" rgba="0 1 0 0.7"/>\n'
+        f'      <site name="lidar_l1" pos="{half_x + 0.05:.4f} 0.18 0.12" euler="0 1.5708 0.35" size="0.03" rgba="0 1 0 0.7"/>\n'
+        f'      <site name="lidar_c"  pos="{half_x + 0.05:.4f} 0.00 0.12" euler="0 1.5708 0.00" size="0.03" rgba="0 1 0 0.7"/>\n'
+        f'      <site name="lidar_r1" pos="{half_x + 0.05:.4f} -0.18 0.12" euler="0 1.5708 -0.35" size="0.03" rgba="0 1 0 0.7"/>\n'
+        f'      <site name="lidar_r2" pos="{half_x + 0.05:.4f} -0.35 0.12" euler="0 1.5708 -0.70" size="0.03" rgba="0 1 0 0.7"/>\n'
         f'      <geom name="chassis_deck" type="box" size="{half_x:.4f} {half_y * 0.82:.4f} {half_z:.4f}" '
         f'mass="{chassis_mass:.2f}" rgba="0.20 0.55 0.85 1"/>\n'
         f'      <body name="latch_payload" pos="0 0 {half_z + 0.18:.4f}">\n'
@@ -144,6 +151,13 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         f'  <actuator>\n'
         + "\n".join(actuators)
         + "\n  </actuator>\n"
+        f'  <sensor>\n'
+        f'    <rangefinder name="rf_l2" site="lidar_l2" cutoff="12.0"/>\n'
+        f'    <rangefinder name="rf_l1" site="lidar_l1" cutoff="12.0"/>\n'
+        f'    <rangefinder name="rf_c"  site="lidar_c"  cutoff="12.0"/>\n'
+        f'    <rangefinder name="rf_r1" site="lidar_r1" cutoff="12.0"/>\n'
+        f'    <rangefinder name="rf_r2" site="lidar_r2" cutoff="12.0"/>\n'
+        f'  </sensor>\n'
         f'</mujoco>\n'
     )
     # Always verify well-formed XML

@@ -107,6 +107,17 @@ def _compute_skid_steer_ctrl(
 
         desired_yaw = math.atan2(fy, fx)
         err = math.atan2(math.sin(desired_yaw - yaw), math.cos(desired_yaw - yaw))
+
+        # Live onboard 5-beam LiDAR / rangefinder vision steering (rf_l2, rf_l1, rf_c, rf_r1, rf_r2)
+        if avoid_hazards and len(data.sensordata) >= 5:
+            beams = [float(d) if float(d) >= 0 else 12.0 for d in data.sensordata[:5]]
+            left_clear = min(beams[0], beams[1])
+            center_clear = beams[2]
+            right_clear = min(beams[3], beams[4])
+            if center_clear < 3.5 or left_clear < 2.2 or right_clear < 2.2:
+                # Steer toward whichever side has more open space
+                err += 0.9 if left_clear > right_clear else -0.9
+
         turn = max(-1.0, min(1.0, err * 1.8))
 
         # Turn in place if heading error > ~35 deg; cap forward speed at 1.6 m/s
@@ -143,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--variant", default=None, help="e.g. lunar_0.16g or martian_0.38g")
     parser.add_argument("--duration", type=float, default=6.0, help="Simulation duration in seconds")
-    parser.add_argument("--drive-torque", type=float, default=45.0, help="Wheel drive torque (N*m)")
+    parser.add_argument("--drive-torque", type=float, default=75.0, help="Wheel drive torque (N*m)")
     parser.add_argument("--no-hazard-avoid", action="store_true", help="Disable hazard avoidance to test tip-over")
     parser.add_argument("--out", default="strider_m_rollout.mp4", help="Output MP4 path for --mode video")
     args = parser.parse_args(argv)
