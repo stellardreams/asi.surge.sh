@@ -9,6 +9,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import heapq
 import math
 import sys
 import time
@@ -46,6 +47,76 @@ HAZARD_ZONES: tuple[tuple[float, float, float], ...] = (
 )
 
 
+def plan_astar_path(
+    start_xy: tuple[float, float],
+    goal_xy: tuple[float, float],
+    stuck_zones: list[tuple[float, float]],
+    avoid_hazards: bool = True,
+) -> list[tuple[float, float]]:
+    """Compute a collision-free 2D A* path on a 0.5m occupancy grid inside [-10m, +10m]."""
+    res = 0.5
+    bound = 10.0
+
+    def to_cell(x: float, y: float) -> tuple[int, int]:
+        return (int(round(max(-bound, min(bound, x)) / res)), int(round(max(-bound, min(bound, y)) / res)))
+
+    def to_xy(cx: int, cy: int) -> tuple[float, float]:
+        return (cx * res, cy * res)
+
+    start = to_cell(*start_xy)
+    goal = to_cell(*goal_xy)
+    cmin, cmax = int(-bound / res), int(bound / res)
+
+    def is_blocked(cx: int, cy: int) -> bool:
+        if cx < cmin or cx > cmax or cy < cmin or cy > cmax:
+            return True
+        if (cx, cy) == start or (cx, cy) == goal:
+            return False
+        wx, wy = to_xy(cx, cy)
+        if avoid_hazards:
+            for hx, hy, hrad in HAZARD_ZONES:
+                if math.hypot(wx - hx, wy - hy) < hrad:
+                    return True
+            for sx, sy in stuck_zones:
+                if math.hypot(wx - sx, wy - sy) < 2.4:
+                    return True
+        return False
+
+    open_heap: list[tuple[float, tuple[int, int]]] = [(0.0, start)]
+    came_from: dict[tuple[int, int], tuple[int, int]] = {}
+    g_score: dict[tuple[int, int], float] = {start: 0.0}
+    neighbors = ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
+
+    while open_heap:
+        _, cur = heapq.heappop(open_heap)
+        if cur == goal:
+            raw: list[tuple[float, float]] = []
+            node = cur
+            while node in came_from:
+                raw.append(to_xy(*node))
+                node = came_from[node]
+            raw.reverse()
+            # Thin breadcrumbs to every 3rd cell (~1.5m) plus final goal
+            path = raw[::3]
+            if not path or path[-1] != goal_xy:
+                path.append(goal_xy)
+            return path
+
+        for dx, dy in neighbors:
+            nxt = (cur[0] + dx, cur[1] + dy)
+            if is_blocked(*nxt):
+                continue
+            step = 1.4142 if (dx and dy) else 1.0
+            tentative = g_score[cur] + step
+            if tentative < g_score.get(nxt, 1e9):
+                came_from[nxt] = cur
+                g_score[nxt] = tentative
+                h = math.hypot(goal[0] - nxt[0], goal[1] - nxt[1])
+                heapq.heappush(open_heap, (tentative + h, nxt))
+
+    return [goal_xy]
+
+
 def _compute_skid_steer_ctrl(
     model: "mujoco.MjModel",
     data: "mujoco.MjData",
@@ -62,15 +133,18 @@ def _compute_skid_steer_ctrl(
     qw, qx, qy, qz = (float(data.qpos[3]), float(data.qpos[4]), float(data.qpos[5]), float(data.qpos[6]))
     yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
 
-    # Phase 1: SCAN FIRST (hold still, read 360° LiDAR, then plan before moving)
+    # Phase 1: SCAN FIRST & PLAN A* PATH (hold still, read 360° LiDAR, compute collision-free route)
     scan_until = float(ctrl_state["scan_until"])
     if sim_t < scan_until:
         if not ctrl_state["scan_logged"] and len(data.sensordata) >= 16:
             valid = [float(d) for d in data.sensordata[:16] if float(d) > 0.0]
             nearest = min(valid) if valid else 14.0
+            wp_name, gx, gy = ARENA_WAYPOINTS[wp_idx]
+            path = plan_astar_path((x, y), (gx, gy), ctrl_state["stuck_zones"], avoid_hazards=avoid_hazards)
+            ctrl_state["path"] = path
             print(
-                f"[t={sim_t:.1f}s] SCANNING 360° LiDAR... nearest obstacle={nearest:.2f}m, "
-                f"learned_stuck_spots={len(ctrl_state['stuck_zones'])}"
+                f"[t={sim_t:.1f}s] SCAN & A* PLAN -> {wp_name}: {len(path)} waypoints "
+                f"(nearest LiDAR={nearest:.2f}m, stuck_mem={len(ctrl_state['stuck_zones'])})"
             )
             ctrl_state["scan_logged"] = True
         return [0.0] * model.nu, wp_idx
@@ -153,41 +227,19 @@ def _compute_skid_steer_ctrl(
         fwd = -0.75 * base_torque
         diff = 1.35 * base_torque * turn_dir
     else:
-        fx, fy = tx - x, ty - y
+        # Follow A* collision-free breadcrumbs (pop each breadcrumb within 1.4m)
+        path: list[tuple[float, float]] = ctrl_state["path"]
+        while len(path) > 1 and math.hypot(path[0][0] - x, path[0][1] - y) < 1.4:
+            path.pop(0)
+        btx, bty = path[0] if path else (tx, ty)
+
+        fx, fy = btx - x, bty - y
         norm = max(1e-6, math.hypot(fx, fy))
         fx, fy = fx / norm, fy / norm
-        if abs(x) > 8.0:
-            fx -= math.copysign(3.0 * (abs(x) - 8.0), x)
-        if abs(y) > 8.0:
-            fy -= math.copysign(3.0 * (abs(y) - 8.0), y)
-        if avoid_hazards:
-            # Repel from learned stuck spots (onboard spatial memory)
-            for sx, sy in ctrl_state["stuck_zones"]:
-                dx, dy = x - sx, y - sy
-                d = math.hypot(dx, dy)
-                if 1e-4 < d < 3.0:
-                    push = 4.0 * (3.0 - d) / 3.0
-                    fx += (dx / d) * push
-                    fy += (dy / d) * push
-            # Repel from known tip-over hazards
-            for hx, hy, hrad in HAZARD_ZONES:
-                dx, dy = x - hx, y - hy
-                d = math.hypot(dx, dy)
-                if 1e-4 < d < hrad:
-                    push = 3.2 * (hrad - d) / hrad
-                    fx += (dx / d) * push
-                    fy += (dy / d) * push
-
-        # Live 360-degree 16-beam LiDAR potential-field avoidance (rf_00..rf_15)
-        if avoid_hazards and len(data.sensordata) >= 16:
-            n_beams = 16
-            for bi in range(n_beams):
-                d = float(data.sensordata[bi])
-                if 0.0 < d < 4.5:
-                    world_ang = yaw + (2.0 * math.pi * bi) / n_beams
-                    push = 2.4 * (4.5 - d) / 4.5
-                    fx -= math.cos(world_ang) * push
-                    fy -= math.sin(world_ang) * push
+        if abs(x) > 9.0:
+            fx -= math.copysign(3.0 * (abs(x) - 9.0), x)
+        if abs(y) > 9.0:
+            fy -= math.copysign(3.0 * (abs(y) - 9.0), y)
 
         desired_yaw = math.atan2(fy, fx)
         err = math.atan2(math.sin(desired_yaw - yaw), math.cos(desired_yaw - yaw))
@@ -198,7 +250,7 @@ def _compute_skid_steer_ctrl(
         elif speed > 1.6:
             fwd = 0.0
         else:
-            fwd = base_torque * max(0.25, 1.0 - 0.7 * abs(turn))
+            fwd = base_torque * max(0.30, 1.0 - 0.65 * abs(turn))
         diff = base_torque * 1.4 * turn
 
     steer_angle = max(-0.52, min(0.52, (diff / max(1.0, base_torque)) * 0.45))
@@ -266,6 +318,7 @@ def main(argv: list[str] | None = None) -> int:
                 "scan_until": 1.8,
                 "scan_logged": False,
                 "stuck_zones": [],
+                "path": [],
                 "carrying": -1,
                 "next_cargo": 0,
                 "delivered": 0,
