@@ -24,11 +24,14 @@ from invention_lab.environments import load_environment
 from invention_lab.mujoco_adapter import build_strider_mjcf
 from invention_lab.plugins import get_plugin
 
-# Mission Objective Sites inside the 24m x 24m fenced arena
+# Pick-and-Place Stations: Source Box (blue) -> Destination Box (gold)
+SOURCE_APPROACH = (4.1, -1.0)
+DEST_APPROACH = (-3.7, 5.0)
+DEST_DROP_SPOTS = ((-5.6, 5.4, 0.35), (-6.0, 5.0, 0.35), (-5.6, 4.6, 0.35))
+
 ARENA_WAYPOINTS: tuple[tuple[str, float, float], ...] = (
-    ("Mission Site 1 (East Ridge)", 6.5, 0.0),
-    ("Mission Site 2 (NW Sampling)", -5.5, 5.2),
-    ("Mission Site 3 (South Compaction)", 0.0, -6.2),
+    ("Source Box (Pick Green Cargo)", SOURCE_APPROACH[0], SOURCE_APPROACH[1]),
+    ("Destination Box (Drop Green Cargo)", DEST_APPROACH[0], DEST_APPROACH[1]),
 )
 
 # Tip-over hazards & pitfall craters (x, y, safe_radius_m) matching mujoco_adapter.py
@@ -72,12 +75,13 @@ def _compute_skid_steer_ctrl(
             ctrl_state["scan_logged"] = True
         return [0.0] * model.nu, wp_idx
 
-    # Phase 2: CORA-M ARM OPERATION at reached Mission Objective
+    # Phase 2: CORA-M ARM PICKUP / DROP-OFF at Source or Destination Box
     cora_until = float(ctrl_state["cora_until"])
-    cora_pose = (0.0, -0.35, -0.9, 0.3)  # Stowed travel pose (yaw, shoulder, elbow, wrist)
+    carrying = int(ctrl_state["carrying"])
+    cora_pose = (0.0, -0.35, -0.9, 0.3)  # Stowed travel pose
     if sim_t < cora_until:
         phase = (cora_until - sim_t) * 2.2
-        cora_pose = (0.45 * math.sin(phase), 0.75, 0.65, 0.55)
+        cora_pose = (0.35 * math.sin(phase), 0.75, 0.65, 0.55)
         ctrls = []
         for i in range(model.nu):
             name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
@@ -94,11 +98,29 @@ def _compute_skid_steer_ctrl(
         return ctrls, wp_idx
 
     wp_name, tx, ty = ARENA_WAYPOINTS[wp_idx]
-    if math.hypot(tx - x, ty - y) < 2.1:
-        print(f"[t={sim_t:.1f}s] MISSION: Reached {wp_name}! Deploying CORA-M arm for 3.0s...")
-        wp_idx = (wp_idx + 1) % len(ARENA_WAYPOINTS)
-        ctrl_state["cora_until"] = sim_t + 3.0
-        ctrl_state["scan_until"] = sim_t + 3.8
+    if math.hypot(tx - x, ty - y) < 2.2:
+        next_cargo = int(ctrl_state["next_cargo"])
+        if wp_idx == 0 and carrying < 0 and next_cargo < 3:
+            ctrl_state["carrying"] = next_cargo
+            ctrl_state["next_cargo"] = next_cargo + 1
+            print(f"[t={sim_t:.1f}s] PICKUP: CORA-M grasped green cargo #{next_cargo} from Source Box!")
+            wp_idx = 1
+        elif wp_idx == 1 and carrying >= 0:
+            drop_x, drop_y, drop_z = DEST_DROP_SPOTS[carrying % len(DEST_DROP_SPOTS)]
+            j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
+            if j_id >= 0:
+                qadr = model.jnt_qposadr[j_id]
+                vadr = model.jnt_dofadr[j_id]
+                data.qpos[qadr : qadr + 3] = [drop_x, drop_y, drop_z]
+                data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
+                data.qvel[vadr : vadr + 6] = 0.0
+            delivered = int(ctrl_state["delivered"]) + 1
+            ctrl_state["delivered"] = delivered
+            print(f"[t={sim_t:.1f}s] DELIVERED: CORA-M placed green cargo #{carrying} into Destination Box ({delivered}/3)!")
+            ctrl_state["carrying"] = -1
+            wp_idx = 0
+        ctrl_state["cora_until"] = sim_t + 2.2
+        ctrl_state["scan_until"] = sim_t + 2.8
         ctrl_state["scan_logged"] = False
         return [0.0] * model.nu, wp_idx
 
@@ -244,6 +266,9 @@ def main(argv: list[str] | None = None) -> int:
                 "scan_until": 1.8,
                 "scan_logged": False,
                 "stuck_zones": [],
+                "carrying": -1,
+                "next_cargo": 0,
+                "delivered": 0,
                 "flipped": 0.0,
             }
             step_count = 0
@@ -261,6 +286,17 @@ def main(argv: list[str] | None = None) -> int:
                         avoid_hazards=not args.no_hazard_avoid,
                     )
                     data.ctrl[:] = ctrls
+                # Keep grasped green cargo locked to CORA-M toolhead while transporting
+                carrying = int(ctrl_state["carrying"])
+                if carrying >= 0:
+                    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
+                    tool_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cora_toolhead")
+                    if j_id >= 0 and tool_id >= 0:
+                        qadr = model.jnt_qposadr[j_id]
+                        vadr = model.jnt_dofadr[j_id]
+                        data.qpos[qadr : qadr + 3] = data.xpos[tool_id] + [0.0, 0.0, -0.18]
+                        data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
+                        data.qvel[vadr : vadr + 6] = 0.0
                 mujoco.mj_step(model, data)
                 step_count += 1
                 qw = float(data.qpos[3])
