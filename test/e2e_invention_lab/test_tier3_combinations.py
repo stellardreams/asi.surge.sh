@@ -5,14 +5,19 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
 
-from .cdp_driver import HeadlessCDPSession, LocalStaticServer
-from .fixtures import reference_manna_vault_genome, shielded_lunar_genome
-from .harness import (
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from test.e2e_invention_lab.cdp_driver import HeadlessCDPSession, LocalStaticServer
+from test.e2e_invention_lab.fixtures import reference_manna_vault_genome, shielded_lunar_genome
+from test.e2e_invention_lab.harness import (
     LAB_DIR,
     REPO_ROOT,
     InventionLabCLI,
@@ -154,9 +159,14 @@ def _cdp_select_profile(
         "equatorial_arid": ["equatorial_arid", "equatorial", "arid"],
         "lunar_martian": ["lunar_martian", "lunar / martian", "lunar", "martian"],
     }[profile_id]
+    unambiguous_profile_tokens = {
+        "arctic_permafrost": ["arctic_permafrost", "arctic", "permafrost"],
+        "equatorial_arid": ["equatorial_arid", "equatorial", "arid"],
+        "lunar_martian": ["lunar_martian", "lunar / martian"],
+    }[profile_id]
     preset_tokens = {
-        "lunar_0.16g": ["lunar_0.16g", "0.16g", "0.16", "lunar"],
-        "martian_0.38g": ["martian_0.38g", "0.38g", "0.38", "martian", "mars"],
+        "lunar_0.16g": ["lunar_0.16g", "0.16g", "0.16", "moon", "1.625"],
+        "martian_0.38g": ["martian_0.38g", "0.38g", "0.38", "mars", "3.721"],
     }.get(preset or "", [])
 
     script = f"""
@@ -164,6 +174,7 @@ def _cdp_select_profile(
       const profileId = {json.dumps(profile_id)};
       const preset = {json.dumps(preset)};
       const profileTokens = {json.dumps(profile_tokens)};
+      const unambiguousProfileTokens = {json.dumps(unambiguous_profile_tokens)};
       const presetTokens = {json.dumps(preset_tokens)};
 
       const isVisible = (el) => {{
@@ -178,25 +189,81 @@ def _cdp_select_profile(
         return tokens.some((tok) => lower.includes(tok.toLowerCase()));
       }};
 
-      const triggerSelect = (tokens, exactId) => {{
-        for (const sel of document.querySelectorAll('select')) {{
-          if (!isVisible(sel)) continue;
+      const isExcludedForPreset = (val, text, el) => {{
+        const v = (val || '').trim().toLowerCase();
+        if (v === 'lunar_martian') return true;
+        if (/lunar\\s*\\/\\s*martian/i.test(text || '')) return true;
+        if (el && el.dataset) {{
+          const dp = (el.dataset.profile || el.dataset.profileId || '').trim().toLowerCase();
+          const dpre = (el.dataset.preset || el.dataset.bodyPreset || '').trim().toLowerCase();
+          if (dp === 'lunar_martian' && !dpre) return true;
+        }}
+        return false;
+      }};
+
+      const triggerSelect = (tokens, exactId, excludeLunarMartian, skipCombinedPresetControls) => {{
+        const exactLower = exactId ? exactId.toLowerCase() : '';
+        const selects = Array.from(document.querySelectorAll('select')).filter(isVisible);
+        const clickables = Array.from(document.querySelectorAll(
+          'button, [role="tab"], [role="radio"], input[type="radio"], [data-profile], [data-preset], [data-body-preset]'
+        )).filter(isVisible);
+
+        if (exactLower) {{
+          for (const sel of selects) {{
+            for (const opt of sel.options) {{
+              if (excludeLunarMartian && isExcludedForPreset(opt.value, opt.textContent, opt)) continue;
+              const val = (opt.value || '').toLowerCase();
+              const dpre = ((opt.dataset && (opt.dataset.preset || opt.dataset.bodyPreset)) || '').toLowerCase();
+              const dprof = ((opt.dataset && (opt.dataset.profile || opt.dataset.profileId)) || '').toLowerCase();
+              if (skipCombinedPresetControls && dpre) continue;
+              const matched = excludeLunarMartian
+                ? (val === exactLower || dpre === exactLower)
+                : (val === exactLower || dprof === exactLower);
+              if (matched) {{
+                if (sel.value !== opt.value) {{
+                  sel.value = opt.value;
+                  sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                  sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                }}
+                return {{ kind: 'select', value: opt.value, text: opt.textContent.trim() }};
+              }}
+            }}
+          }}
+          for (const el of clickables) {{
+            if (excludeLunarMartian && isExcludedForPreset(el.value, el.textContent, el)) continue;
+            const dprof = (el.dataset.profile || el.dataset.profileId || '').toLowerCase();
+            const dpre = (el.dataset.preset || el.dataset.bodyPreset || '').toLowerCase();
+            if (skipCombinedPresetControls && dpre) continue;
+            const val = (el.value || '').toLowerCase();
+            const matched = excludeLunarMartian
+              ? (dpre === exactLower || val === exactLower)
+              : (dprof === exactLower || val === exactLower);
+            if (matched) {{
+              el.click();
+              return {{ kind: 'click', text: (el.textContent || el.value || '').trim() }};
+            }}
+          }}
+        }}
+
+        for (const sel of selects) {{
           for (const opt of sel.options) {{
+            if (excludeLunarMartian && isExcludedForPreset(opt.value, opt.textContent, opt)) continue;
+            if (skipCombinedPresetControls && opt.dataset && (opt.dataset.preset || opt.dataset.bodyPreset)) continue;
             const val = (opt.value || '').toLowerCase();
             const txt = (opt.textContent || '').toLowerCase();
-            if ((exactId && val === exactId.toLowerCase()) || matchTokens(val + ' ' + txt, tokens)) {{
-              sel.value = opt.value;
-              sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
-              sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
+            if (matchTokens(val + ' ' + txt, tokens)) {{
+              if (sel.value !== opt.value) {{
+                sel.value = opt.value;
+                sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
+              }}
               return {{ kind: 'select', value: opt.value, text: opt.textContent.trim() }};
             }}
           }}
         }}
-        const clickables = document.querySelectorAll(
-          'button, [role="tab"], [role="radio"], input[type="radio"], [data-profile], [data-preset], [data-body-preset]'
-        );
         for (const el of clickables) {{
-          if (!isVisible(el)) continue;
+          if (excludeLunarMartian && isExcludedForPreset(el.value, el.textContent, el)) continue;
+          if (skipCombinedPresetControls && (el.dataset.preset || el.dataset.bodyPreset)) continue;
           const attrBlob = [
             el.dataset.profile || '',
             el.dataset.profileId || '',
@@ -206,14 +273,7 @@ def _cdp_select_profile(
             el.value || '',
             el.textContent || '',
           ].join(' ');
-          if (
-            (exactId && (
-              (el.dataset.profile || '').toLowerCase() === exactId.toLowerCase() ||
-              (el.dataset.preset || '').toLowerCase() === exactId.toLowerCase() ||
-              (el.value || '').toLowerCase() === exactId.toLowerCase()
-            )) ||
-            matchTokens(attrBlob, tokens)
-          ) {{
+          if (matchTokens(attrBlob, tokens)) {{
             el.click();
             return {{ kind: 'click', text: (el.textContent || el.value || '').trim() }};
           }}
@@ -222,12 +282,16 @@ def _cdp_select_profile(
       }};
 
       if (preset && presetTokens.length) {{
-        const directPreset = triggerSelect(presetTokens, preset);
+        const profFirst = triggerSelect(unambiguousProfileTokens, profileId, false, true);
+        if (profFirst) {{
+          return {{ ok: true, step: 'profile', detail: profFirst }};
+        }}
+        const directPreset = triggerSelect(presetTokens, preset, true, false);
         if (directPreset) {{
           return {{ ok: true, step: 'direct-preset', detail: directPreset }};
         }}
       }}
-      const profRes = triggerSelect(profileTokens, profileId);
+      const profRes = triggerSelect(profileTokens, profileId, false, Boolean(preset));
       if (!profRes) {{
         return {{ ok: false, reason: 'No profile control matched ' + profileId }};
       }}
@@ -246,6 +310,7 @@ def _cdp_select_profile(
         (() => {{
           const preset = {json.dumps(preset)};
           const presetTokens = {json.dumps(preset_tokens)};
+          const presetLower = preset.toLowerCase();
           const isVisible = (el) => {{
             const style = window.getComputedStyle(el);
             if (style.display === 'none' || style.visibility === 'hidden') return false;
@@ -256,12 +321,29 @@ def _cdp_select_profile(
             const lower = (text || '').toLowerCase();
             return tokens.some((tok) => lower.includes(tok.toLowerCase()));
           }};
-          for (const sel of document.querySelectorAll('select')) {{
-            if (!isVisible(sel)) continue;
+          const isExcludedForPreset = (val, text, el) => {{
+            const v = (val || '').trim().toLowerCase();
+            if (v === 'lunar_martian') return true;
+            if (/lunar\\s*\\/\\s*martian/i.test(text || '')) return true;
+            if (el && el.dataset) {{
+              const dp = (el.dataset.profile || el.dataset.profileId || '').trim().toLowerCase();
+              const dpre = (el.dataset.preset || el.dataset.bodyPreset || '').trim().toLowerCase();
+              if (dp === 'lunar_martian' && !dpre) return true;
+            }}
+            return false;
+          }};
+
+          const selects = Array.from(document.querySelectorAll('select')).filter(isVisible);
+          const clickables = Array.from(document.querySelectorAll(
+            'button, [role="tab"], [role="radio"], input[type="radio"], [data-preset], [data-body-preset]'
+          )).filter(isVisible);
+
+          for (const sel of selects) {{
             for (const opt of sel.options) {{
+              if (isExcludedForPreset(opt.value, opt.textContent, opt)) continue;
               const val = (opt.value || '').toLowerCase();
-              const txt = (opt.textContent || '').toLowerCase();
-              if (val === preset.toLowerCase() || matchTokens(val + ' ' + txt, presetTokens)) {{
+              const dpre = ((opt.dataset && (opt.dataset.preset || opt.dataset.bodyPreset)) || '').toLowerCase();
+              if (val === presetLower || dpre === presetLower) {{
                 if (sel.value !== opt.value) {{
                   sel.value = opt.value;
                   sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
@@ -271,8 +353,32 @@ def _cdp_select_profile(
               }}
             }}
           }}
-          for (const el of document.querySelectorAll('button, [role="tab"], [role="radio"], input[type="radio"], [data-preset], [data-body-preset]')) {{
-            if (!isVisible(el)) continue;
+          for (const el of clickables) {{
+            if (isExcludedForPreset(el.value, el.textContent, el)) continue;
+            const dpre = (el.dataset.preset || el.dataset.bodyPreset || '').toLowerCase();
+            const val = (el.value || '').toLowerCase();
+            if (dpre === presetLower || val === presetLower) {{
+              el.click();
+              return true;
+            }}
+          }}
+          for (const sel of selects) {{
+            for (const opt of sel.options) {{
+              if (isExcludedForPreset(opt.value, opt.textContent, opt)) continue;
+              const val = (opt.value || '').toLowerCase();
+              const txt = (opt.textContent || '').toLowerCase();
+              if (matchTokens(val + ' ' + txt, presetTokens)) {{
+                if (sel.value !== opt.value) {{
+                  sel.value = opt.value;
+                  sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                  sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                }}
+                return true;
+              }}
+            }}
+          }}
+          for (const el of clickables) {{
+            if (isExcludedForPreset(el.value, el.textContent, el)) continue;
             const blob = [
               el.dataset.preset || '',
               el.dataset.bodyPreset || '',
@@ -294,8 +400,8 @@ def _cdp_select_profile(
     expected_hints = {
         ("arctic_permafrost", None): ["arctic", "-40", "9.8"],
         ("equatorial_arid", None): ["arid", "equatorial", "45"],
-        ("lunar_martian", "lunar_0.16g"): ["lunar", "0.16", "1.625", "420"],
-        ("lunar_martian", "martian_0.38g"): ["martian", "mars", "0.38", "3.721", "240"],
+        ("lunar_martian", "lunar_0.16g"): ["0.16", "1.625", "420"],
+        ("lunar_martian", "martian_0.38g"): ["mars", "0.38", "3.721", "240"],
     }.get((profile_id, preset), [profile_id])
     hint_js = json.dumps(expected_hints)
     cdp.wait_for(
@@ -792,6 +898,7 @@ class TestTier3Combinations(unittest.TestCase):
 
         with LocalStaticServer(REPO_ROOT) as srv, HeadlessCDPSession() as cdp:
             cdp.navigate(f"{srv.base_url}/lab/", wait_idle_s=1.0)
+            cdp.assert_clean_runtime()
             cdp.wait_for(
                 "document.body.innerText.length > 100 && "
                 "(/arctic|equatorial|lunar|manna/i.test(document.body.innerText))",
@@ -848,6 +955,7 @@ class TestTier3Combinations(unittest.TestCase):
 
             with LocalStaticServer(REPO_ROOT) as srv, HeadlessCDPSession(download_dir=dl_dir) as cdp:
                 cdp.navigate(f"{srv.base_url}/lab/", wait_idle_s=1.0)
+                cdp.assert_clean_runtime()
                 cdp.wait_for("document.body.innerText.length > 100", timeout=15.0)
 
                 _cdp_select_profile(cdp, "lunar_martian", preset="lunar_0.16g")
@@ -894,6 +1002,7 @@ class TestTier3Combinations(unittest.TestCase):
 
             with LocalStaticServer(REPO_ROOT) as srv, HeadlessCDPSession(download_dir=dl_dir) as cdp:
                 cdp.navigate(f"{srv.base_url}/lab/", wait_idle_s=1.0)
+                cdp.assert_clean_runtime()
                 cdp.wait_for("document.body.innerText.length > 100", timeout=15.0)
 
                 _cdp_select_profile(cdp, "arctic_permafrost")

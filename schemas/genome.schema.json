@@ -33,11 +33,15 @@
     },
     "plugin_version": {
       "type": "string",
-      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "parameters": {
       "type": "object",
       "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
       "additionalProperties": {
         "type": ["number", "integer", "string", "boolean"]
       }
@@ -45,6 +49,10 @@
     "materials": {
       "type": "object",
       "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
       "additionalProperties": {
         "type": "string",
         "minLength": 1,
@@ -73,7 +81,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "\\S"
           }
         },
         "origin": {

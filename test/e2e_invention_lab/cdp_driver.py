@@ -261,7 +261,7 @@ class StdlibWebSocketClient:
     def send_text(self, text: str) -> None:
         self._send_frame(0x1, text.encode("utf-8"))
 
-    def recv_frame(self, timeout: float | None = None) -> tuple[int, bytes]:
+    def _read_single_frame(self, timeout: float | None = None) -> tuple[bool, int, bytes]:
         b1, b2 = self._recv_exact(2, timeout=timeout)
         fin = (b1 & 0x80) != 0
         opcode = b1 & 0x0F
@@ -277,24 +277,27 @@ class StdlibWebSocketClient:
         payload = self._recv_exact(length, timeout=timeout) if length else b""
         if masked:
             payload = bytes(b ^ mask_key[i % 4] for i, b in enumerate(payload))
+        return fin, opcode, payload
 
+    def recv_frame(self, timeout: float | None = None) -> tuple[int, bytes]:
+        fin, opcode, payload = self._read_single_frame(timeout=timeout)
         if fin:
             return opcode, payload
 
         chunks = [payload]
         while True:
-            nb1, nb2 = self._recv_exact(2, timeout=timeout)
-            nfin = (nb1 & 0x80) != 0
-            nmasked = (nb2 & 0x80) != 0
-            nlen = nb2 & 0x7F
-            if nlen == 126:
-                (nlen,) = struct.unpack("!H", self._recv_exact(2, timeout=timeout))
-            elif nlen == 127:
-                (nlen,) = struct.unpack("!Q", self._recv_exact(8, timeout=timeout))
-            nmask = self._recv_exact(4, timeout=timeout) if nmasked else b""
-            npayload = self._recv_exact(nlen, timeout=timeout) if nlen else b""
-            if nmasked:
-                npayload = bytes(b ^ nmask[i % 4] for i, b in enumerate(npayload))
+            nfin, nopcode, npayload = self._read_single_frame(timeout=timeout)
+            if nopcode == 0x8:  # Interleaved Close
+                return 0x8, npayload
+            if nopcode == 0x9:  # Interleaved Ping -> reply Pong and continue reassembly
+                self._send_frame(0xA, npayload)
+                continue
+            if nopcode == 0xA:  # Interleaved Pong -> ignore and continue reassembly
+                continue
+            if nopcode != 0x0:
+                raise ConnectionError(
+                    f"Unexpected WebSocket opcode {nopcode:#x} during fragmented message"
+                )
             chunks.append(npayload)
             if nfin:
                 break

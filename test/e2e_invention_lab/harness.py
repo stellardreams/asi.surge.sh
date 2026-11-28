@@ -44,18 +44,18 @@ REQUIRED_OBJECTIVES: tuple[str, ...] = (
 )
 
 _FORBIDDEN_INSECT_RE = re.compile(
-    r"\b("
+    r"(?<![A-Za-z0-9])("
     r"insects?|"
     r"crickets?|"
     r"mealworms?|"
-    r"black\s+soldier\s+fl(?:y|ies)|"
+    r"black[\s_-]+soldier[\s_-]+fl(?:y|ies)|"
     r"entomophagy|"
     r"larvae?|"
     r"silkworms?|"
     r"locusts?|"
     r"grasshoppers?|"
     r"tenebrio"
-    r")\b",
+    r")(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
 
@@ -125,16 +125,44 @@ def validate_with_schema(payload: Any, schema_name: str) -> None:
         )
 
 
+def _join_usage_blocks(help_text: str) -> str:
+    blocks: list[str] = []
+    current: list[str] = []
+    in_usage = False
+    for line in help_text.splitlines():
+        stripped = line.strip()
+        if stripped.lower().startswith("usage:"):
+            if current:
+                blocks.append(" ".join(current))
+            current = [stripped]
+            in_usage = True
+        elif in_usage:
+            if not stripped or not line[:1].isspace():
+                blocks.append(" ".join(current))
+                current = []
+                in_usage = False
+            else:
+                current.append(stripped)
+    if current:
+        blocks.append(" ".join(current))
+    return "\n".join(blocks)
+
+
 def _extract_subcommands(help_text: str) -> list[str]:
     commands: list[str] = []
     seen: set[str] = set()
 
-    for match in re.finditer(r"\{([A-Za-z0-9_,-]+)\}", help_text):
-        for token in match.group(1).split(","):
-            tok = token.strip()
-            if tok and tok not in seen:
-                seen.add(tok)
-                commands.append(tok)
+    subcmd_group_re = re.compile(
+        r"\{\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)\s*\}"
+    )
+    usage_joined = _join_usage_blocks(help_text)
+    for source in (usage_joined, help_text):
+        for match in subcmd_group_re.finditer(source):
+            for token in match.group(1).split(","):
+                tok = token.strip()
+                if tok and tok not in seen:
+                    seen.add(tok)
+                    commands.append(tok)
 
     for line in help_text.splitlines():
         m = re.match(r"^\s{2,8}([a-z][a-z0-9_-]{1,32})\s{2,}\S", line)
@@ -150,22 +178,50 @@ def _extract_flags(help_text: str) -> set[str]:
     return set(re.findall(r"(?<![A-Za-z0-9_-])(--[A-Za-z0-9][A-Za-z0-9_-]*|-[A-Za-z])", help_text))
 
 
-def _extract_usage_positionals(help_text: str) -> list[str]:
-    lines: list[str] = []
-    in_usage = False
-    for line in help_text.splitlines():
-        stripped = line.strip()
-        if stripped.lower().startswith("usage:"):
-            in_usage = True
-            lines.append(stripped)
-        elif in_usage:
-            if not stripped or not line.startswith(" "):
-                break
-            lines.append(stripped)
-    usage_blob = " ".join(lines)
-    # Remove flag pairs like [-p PROFILE] or [--out OUT]
-    cleaned = re.sub(r"\[[^\]]*\]", " ", usage_blob)
+def _extract_usage_positionals(help_text: str, subcmd: str | None = None) -> list[str]:
+    usage_blob = _join_usage_blocks(help_text)
+    if not usage_blob:
+        return []
+    # Only inspect the first usage block if multiple exist
+    first_usage = usage_blob.splitlines()[0]
+    # Remove optional bracketed flag/arg groups like [-p PROFILE] or [--out [OUT]]
+    cleaned = first_usage
+    while True:
+        updated = re.sub(r"\[[^\[\]]*\]", " ", cleaned)
+        if updated == cleaned:
+            break
+        cleaned = updated
+
     tokens = cleaned.split()
+    if tokens and tokens[0].lower() == "usage:":
+        tokens = tokens[1:]
+
+    # Strip leading program / `python3 -m module` prefix
+    if (
+        len(tokens) >= 3
+        and Path(tokens[0]).name.lower().startswith("python")
+        and tokens[1] == "-m"
+    ):
+        tokens = tokens[3:]
+    elif tokens:
+        tokens = tokens[1:]
+
+    # Strip everything up to and including subcmd so only post-subcmd positionals remain
+    if subcmd is not None:
+        sub_idx: int | None = None
+        for idx, tok in enumerate(tokens):
+            if tok == subcmd:
+                sub_idx = idx
+                break
+        if sub_idx is None:
+            sub_lower = subcmd.lower()
+            for idx, tok in enumerate(tokens):
+                if tok.lower() == sub_lower:
+                    sub_idx = idx
+                    break
+        if sub_idx is not None:
+            tokens = tokens[sub_idx + 1 :]
+
     positionals: list[str] = []
     skip_next = False
     for tok in tokens:
@@ -173,9 +229,8 @@ def _extract_usage_positionals(help_text: str) -> list[str]:
             skip_next = False
             continue
         if tok.startswith("-"):
-            skip_next = True
-            continue
-        if tok.lower() in {"usage:", "python3", "-m", "invention_lab.cli"}:
+            if "=" not in tok:
+                skip_next = True
             continue
         positionals.append(tok)
     return positionals
@@ -296,12 +351,8 @@ class InventionLabCLI:
         if kind_flag:
             args.extend([kind_flag, kind])
         else:
-            pos = _extract_usage_positionals(help_text)
-            # If usage includes a positional beyond the subcommand and two positionals exist
-            if len(pos) >= 3 or (len(pos) == 2 and pos[0] == subcmd):
-                args.append(kind)
-            elif not file_flag and ("kind" in help_text.lower() or "schema" in help_text.lower()):
-                # Standard `validate <kind> <path>` contract
+            pos = _extract_usage_positionals(help_text, subcmd=subcmd)
+            if len(pos) >= 2:
                 args.append(kind)
 
         if file_flag:
@@ -322,7 +373,7 @@ class InventionLabCLI:
         if env_path is not None:
             env_flag = self._pick_flag(
                 flags,
-                ("--env", "--environment", "--env-file", "--environment-file", "--env-path", "-e"),
+                ("--env-file", "--environment-file", "--env-path", "--env", "--environment", "-e"),
             )
             if env_flag:
                 args.extend([env_flag, str(env_path)])
@@ -567,8 +618,9 @@ def assert_valid_fitness_contract(
             raise AssertionError(f"Gate {gate_name}.passed must be bool, got {passed!r}")
         if not passed:
             all_gates_passed = False
-        if not _is_number(gate.get("metric")):
-            raise AssertionError(f"Gate {gate_name}.metric must be numeric, got {gate.get('metric')!r}")
+        metric = gate.get("metric")
+        if not _is_number(metric):
+            raise AssertionError(f"Gate {gate_name}.metric must be numeric, got {metric!r}")
         limit = gate.get("limit")
         valid_limit = _is_number(limit) or (
             isinstance(limit, list) and len(limit) == 2 and all(_is_number(x) for x in limit)
@@ -577,10 +629,49 @@ def assert_valid_fitness_contract(
             raise AssertionError(f"Gate {gate_name}.limit invalid: {limit!r}")
         if not isinstance(gate.get("unit"), str) or not gate["unit"]:
             raise AssertionError(f"Gate {gate_name}.unit must be non-empty str")
-        if not _is_number(gate.get("margin")):
+        margin = gate.get("margin")
+        if not _is_number(margin):
             raise AssertionError(f"Gate {gate_name}.margin must be numeric")
         if not isinstance(gate.get("detail"), str) or not gate["detail"]:
             raise AssertionError(f"Gate {gate_name}.detail must be non-empty str")
+
+        if passed:
+            if margin < 0:
+                raise AssertionError(
+                    f"Gate {gate_name} has passed=True but negative margin={margin}"
+                )
+            if gate_name in ("structural_stress", "dust_grime_abrasion"):
+                if not _is_number(limit):
+                    raise AssertionError(
+                        f"Gate {gate_name}.limit must be scalar number, got {limit!r}"
+                    )
+                if metric < limit:
+                    raise AssertionError(
+                        f"Gate {gate_name} has passed=True but metric={metric} < limit={limit}"
+                    )
+            elif gate_name == "radiation_shielding":
+                if not _is_number(limit):
+                    raise AssertionError(
+                        f"Gate {gate_name}.limit must be scalar number, got {limit!r}"
+                    )
+                if metric > limit:
+                    raise AssertionError(
+                        f"Gate {gate_name} has passed=True but metric={metric} > limit={limit}"
+                    )
+            elif gate_name == "thermal_envelope":
+                if not (isinstance(limit, list) and len(limit) == 2):
+                    raise AssertionError(
+                        f"Gate {gate_name}.limit must be [min, max], got {limit!r}"
+                    )
+                if not (limit[0] <= metric <= limit[1]):
+                    raise AssertionError(
+                        f"Gate {gate_name} has passed=True but metric={metric} outside limit={limit!r}"
+                    )
+        else:
+            if margin > 0:
+                raise AssertionError(
+                    f"Gate {gate_name} has passed=False but positive margin={margin}"
+                )
 
     if qualified and not all_gates_passed:
         raise AssertionError("qualified=True despite one or more failing gates")
@@ -692,6 +783,31 @@ def assert_pareto_nondominated(items: list[dict[str, Any]]) -> None:
                 raise AssertionError(
                     f"Rank-1 Pareto violation: {id_a} {vec_a} strictly dominates {id_b} {vec_b}"
                 )
+
+    if has_pareto:
+        higher_qualified = [
+            f
+            for f in fitnesses
+            if isinstance(f.get("pareto"), dict)
+            and isinstance(f["pareto"].get("rank"), int)
+            and not isinstance(f["pareto"].get("rank"), bool)
+            and f["pareto"]["rank"] > 1
+            and f.get("qualified", True) is True
+        ]
+        if higher_qualified:
+            hq_vectors = [
+                (_objective_min_vector(f), f.get("genome_id", f"idx-{i}"), f["pareto"]["rank"])
+                for i, f in enumerate(higher_qualified)
+            ]
+            for vec_h, id_h, rank_h in hq_vectors:
+                for vec_1, id_1 in vectors:
+                    if all(a <= b for a, b in zip(vec_h, vec_1)) and any(
+                        a < b for a, b in zip(vec_h, vec_1)
+                    ):
+                        raise AssertionError(
+                            f"Crossed Pareto rank violation: qualified rank-{rank_h} item "
+                            f"{id_h} {vec_h} strictly dominates rank-1 item {id_1} {vec_1}"
+                        )
 
 
 def assert_deb_constraint_domination(candidates: list[dict[str, Any]]) -> None:

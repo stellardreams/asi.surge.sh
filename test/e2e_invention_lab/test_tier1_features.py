@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,13 +18,18 @@ from typing import Any
 
 import jsonschema
 
-from .cdp_driver import HeadlessCDPSession, LocalStaticServer
-from .fixtures import reference_manna_vault_genome, shielded_lunar_genome
-from .harness import (
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from test.e2e_invention_lab.cdp_driver import HeadlessCDPSession, LocalStaticServer
+from test.e2e_invention_lab.fixtures import reference_manna_vault_genome, shielded_lunar_genome
+from test.e2e_invention_lab.harness import (
     INVENTION_LAB_DIR,
     LAB_DIR,
     REPO_ROOT,
     SCHEMAS_DIR,
+    SCRIPTS_DIR,
     InventionLabCLI,
     assert_all_finite,
     assert_deb_constraint_domination,
@@ -49,63 +55,195 @@ def _write_json(path: Path, payload: Any) -> Path:
     return path
 
 
-def _extract_profile_bucket(archive: dict[str, Any], profile_id: str) -> dict[str, Any]:
-    profiles = archive.get("profiles", {})
-    if profile_id in profiles:
-        return profiles[profile_id]
-    raise AssertionError(f"Profile {profile_id!r} not found in archive.profiles: {list(profiles.keys())}")
+def _extract_profile_bucket(
+    archive: dict[str, Any],
+    profile_id: str,
+    preset: str | None = None,
+) -> dict[str, Any]:
+    profiles = archive.get("profiles")
+    if not isinstance(profiles, dict) or not profiles:
+        raise AssertionError("Archive missing non-empty 'profiles' mapping")
+
+    if preset is not None:
+        for entry in profiles.values():
+            env = entry.get("environment", {})
+            if env.get("profile_id") == profile_id and env.get("body_preset") == preset:
+                return entry
+        if preset in profiles:
+            return profiles[preset]
+
+    for key, entry in profiles.items():
+        env = entry.get("environment", {})
+        if env.get("profile_id") == profile_id or env.get("body_preset") == profile_id or key == profile_id:
+            return entry
+
+    raise AssertionError(
+        f"Profile {profile_id!r} (preset={preset!r}) not found in archive.profiles: {list(profiles.keys())}"
+    )
 
 
-def _switch_profile_in_lab(cdp: HeadlessCDPSession, *tokens: str) -> str:
+def _switch_profile_in_lab(
+    cdp: HeadlessCDPSession,
+    profile_id: str,
+    preset: str | None = None,
+) -> str:
     """Discover and activate a profile/preset control in `/lab/` by accessible text/value/label."""
-    js = f"""
-    (() => {{
-        const tokens = {json.dumps([t.lower() for t in tokens])};
-        const matches = (raw) => {{
-            const s = (raw || '').toLowerCase();
-            return tokens.every(t => s.includes(t));
-        }};
-        const matchesAny = (raw) => {{
-            const s = (raw || '').toLowerCase();
-            return tokens.some(t => s.includes(t));
-        }};
+    profile_tokens_map = {
+        "arctic_permafrost": ["arctic_permafrost", "arctic", "permafrost"],
+        "equatorial_arid": ["equatorial_arid", "equatorial", "arid"],
+        "lunar_martian": ["lunar_martian", "lunar / martian", "lunar/martian", "lunar-martian"],
+    }
+    preset_tokens_map = {
+        "lunar_0.16g": ["lunar_0.16g", "0.16g", "0.16", "1.625", "moon"],
+        "martian_0.38g": ["martian_0.38g", "0.38g", "0.38", "3.721", "mars"],
+    }
+    profile_tokens = profile_tokens_map.get(profile_id, [profile_id])
+    preset_tokens = preset_tokens_map.get(preset, [preset]) if preset else []
 
-        // 1. Check <select> elements and their <option>s
-        for (const sel of document.querySelectorAll('select')) {{
-            for (const opt of sel.options) {{
-                const blob = [opt.value, opt.textContent, opt.getAttribute('aria-label'), opt.dataset.profile, opt.dataset.preset].join(' ');
-                if (matches(blob) || (tokens.length === 1 && matchesAny(blob))) {{
-                    sel.value = opt.value;
-                    sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
-                    sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
-                    return 'select:' + opt.value;
+    def _run_select(tokens: list[str], exact_id: str, skip_lunar_martian: bool) -> str:
+        js = f"""
+        (() => {{
+            const exactId = {json.dumps(exact_id.lower())};
+            const tokens = {json.dumps([t.lower() for t in tokens])};
+            const skipLunarMartian = {json.dumps(skip_lunar_martian)};
+
+            const isVisible = (el) => {{
+                const style = window.getComputedStyle(el);
+                if (style.display === 'none' || style.visibility === 'hidden') return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+            }};
+
+            const isLunarMartianContainer = (val, textBlob, dataset) => {{
+                if ((val || '').toLowerCase() === 'lunar_martian') return true;
+                if (
+                    dataset &&
+                    (dataset.profile || '').toLowerCase() === 'lunar_martian' &&
+                    !(dataset.preset || '') &&
+                    !(dataset.bodyPreset || '')
+                ) return true;
+                if (/lunar\\s*\\/\\s*martian/i.test(textBlob || '')) return true;
+                return false;
+            }};
+
+            const selects = Array.from(document.querySelectorAll('select')).filter(isVisible);
+            const clickables = Array.from(
+                document.querySelectorAll(
+                    'button, [role="tab"], [role="button"], [role="radio"], input[type="radio"], label, [data-profile], [data-preset], [data-body-preset]'
+                )
+            ).filter(isVisible);
+
+            // 1. Exact value / dataset match before substring matching
+            for (const sel of selects) {{
+                for (const opt of sel.options) {{
+                    const optVal = (opt.value || '').toLowerCase();
+                    const ds = opt.dataset || {{}};
+                    if (skipLunarMartian && isLunarMartianContainer(optVal, opt.textContent || '', ds)) continue;
+                    if (
+                        optVal === exactId ||
+                        (ds.profile || '').toLowerCase() === exactId ||
+                        (ds.profileId || '').toLowerCase() === exactId ||
+                        (ds.preset || '').toLowerCase() === exactId ||
+                        (ds.bodyPreset || '').toLowerCase() === exactId
+                    ) {{
+                        if (sel.value !== opt.value) {{
+                            sel.value = opt.value;
+                            sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                            sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                        }}
+                        return 'select:' + opt.value;
+                    }}
                 }}
             }}
-        }}
 
-        // 2. Check buttons, tabs, radio inputs
-        const clickables = document.querySelectorAll('button, [role="tab"], [role="button"], input[type="radio"], label');
-        for (const el of clickables) {{
-            const blob = [
-                el.textContent,
-                el.getAttribute('aria-label'),
-                el.getAttribute('value'),
-                el.dataset ? el.dataset.profile : '',
-                el.dataset ? el.dataset.preset : '',
-            ].join(' ');
-            if (matches(blob) || (tokens.length === 1 && matchesAny(blob))) {{
-                el.click();
-                return 'click:' + (el.textContent || el.getAttribute('value') || '').trim();
+            for (const el of clickables) {{
+                const elVal = (el.getAttribute('value') || el.value || '').toLowerCase();
+                const ds = el.dataset || {{}};
+                if (skipLunarMartian && isLunarMartianContainer(elVal, el.textContent || '', ds)) continue;
+                if (
+                    elVal === exactId ||
+                    (ds.profile || '').toLowerCase() === exactId ||
+                    (ds.profileId || '').toLowerCase() === exactId ||
+                    (ds.preset || '').toLowerCase() === exactId ||
+                    (ds.bodyPreset || '').toLowerCase() === exactId
+                ) {{
+                    el.click();
+                    return 'click:' + (el.textContent || elVal).trim();
+                }}
             }}
-        }}
-        return '';
-    }})()
-    """
-    activated = cdp.eval_js(js)
-    if not activated:
-        raise AssertionError(f"Could not find profile/preset control matching tokens {tokens!r} in /lab/")
+
+            // 2. Substring token match (strictly skipping lunar_martian container for sub-presets)
+            const matchesAny = (raw) => {{
+                const s = (raw || '').toLowerCase();
+                return tokens.some(t => s.includes(t));
+            }};
+
+            for (const sel of selects) {{
+                for (const opt of sel.options) {{
+                    const optVal = (opt.value || '').toLowerCase();
+                    const ds = opt.dataset || {{}};
+                    const blob = [
+                        opt.value,
+                        opt.textContent,
+                        opt.getAttribute('aria-label'),
+                        ds.profile,
+                        ds.profileId,
+                        ds.preset,
+                        ds.bodyPreset,
+                    ].join(' ');
+                    if (skipLunarMartian && isLunarMartianContainer(optVal, blob, ds)) continue;
+                    if (matchesAny(blob)) {{
+                        if (sel.value !== opt.value) {{
+                            sel.value = opt.value;
+                            sel.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                            sel.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                        }}
+                        return 'select:' + opt.value;
+                    }}
+                }}
+            }}
+
+            for (const el of clickables) {{
+                const elVal = (el.getAttribute('value') || el.value || '').toLowerCase();
+                const ds = el.dataset || {{}};
+                const blob = [
+                    el.textContent,
+                    el.getAttribute('aria-label'),
+                    elVal,
+                    ds.profile,
+                    ds.profileId,
+                    ds.preset,
+                    ds.bodyPreset,
+                ].join(' ');
+                if (skipLunarMartian && isLunarMartianContainer(elVal, blob, ds)) continue;
+                if (matchesAny(blob)) {{
+                    el.click();
+                    return 'click:' + (el.textContent || elVal).trim();
+                }}
+            }}
+            return '';
+        }})()
+        """
+        return str(cdp.eval_js(js) or "")
+
+    if preset is None:
+        activated = _run_select(profile_tokens, profile_id, skip_lunar_martian=False)
+        if not activated:
+            raise AssertionError(f"Could not find profile control matching {profile_id!r} in /lab/")
+        cdp.drain_events(0.3)
+        return activated
+
+    prof_activated = _run_select(profile_tokens, profile_id, skip_lunar_martian=False)
+    if prof_activated:
+        cdp.drain_events(0.2)
+    preset_activated = _run_select(preset_tokens, preset, skip_lunar_martian=True)
+    if not preset_activated:
+        raise AssertionError(
+            f"Could not find sub-preset control matching {preset!r} (tokens={preset_tokens!r}) in /lab/; "
+            f"profile_step={prof_activated!r}"
+        )
     cdp.drain_events(0.3)
-    return str(activated)
+    return f"{prof_activated}>{preset_activated}" if prof_activated else preset_activated
 
 
 def _click_lab_button(cdp: HeadlessCDPSession, pattern: str, description: str) -> str:
@@ -769,15 +907,15 @@ class TestTier1E6EvolutionAndArchive(unittest.TestCase):
         validate_with_schema(archive, "archive.schema.json")
         assert_zero_insect_farming(archive)
 
-        profiles = archive["profiles"]
         for required_pid in ("arctic_permafrost", "equatorial_arid", "lunar_martian"):
-            self.assertIn(required_pid, profiles, f"Missing {required_pid} in static archive")
-            bucket = profiles[required_pid]
+            bucket = _extract_profile_bucket(archive, required_pid)
             qualified = [c for c in bucket["candidates"] if c["fitness"]["qualified"]]
             self.assertGreater(len(qualified), 0, f"Static archive {required_pid} has 0 qualified candidates")
 
     def test_t1_e6_05_generate_lab_archive_script_emits_valid_json(self) -> None:
         """T1-E6-05: scripts/generate_lab_archive.py regenerates clean schema-valid JSON in temp dir."""
+        script_path = SCRIPTS_DIR / "generate_lab_archive.py"
+        self.assertTrue(script_path.is_file(), f"Missing archive generator script: {script_path}")
         with tempfile.TemporaryDirectory(prefix="t1_e6_05_") as tmp:
             out_dir = Path(tmp)
             proc = self.cli.run_generate_archive(out_dir=out_dir)
@@ -838,16 +976,19 @@ class TestTier1E7WebPlayground(unittest.TestCase):
             cdp.wait_for("(document.body.innerText || '').trim().length > 40", timeout=15.0)
             initial_text = cdp.eval_js("document.body.innerText")
 
-            _switch_profile_in_lab(cdp, "equatorial")
+            _switch_profile_in_lab(cdp, "equatorial_arid")
             cdp.wait_for("/45|1050|arid|equatorial/i.test(document.body.innerText || '')", timeout=10.0)
             arid_text = cdp.eval_js("document.body.innerText")
             self.assertNotEqual(arid_text, initial_text)
 
-            _switch_profile_in_lab(cdp, "lunar")
-            cdp.wait_for("/1\\.62|0\\.16|420|180|lunar/i.test(document.body.innerText || '')", timeout=10.0)
+            _switch_profile_in_lab(cdp, "lunar_martian", preset="lunar_0.16g")
+            cdp.wait_for("/1\\.62|0\\.16|420|-180/i.test(document.body.innerText || '')", timeout=10.0)
+            lunar_text = cdp.eval_js("document.body.innerText")
 
-            _switch_profile_in_lab(cdp, "martian")
-            cdp.wait_for("/3\\.72|0\\.38|240|martian/i.test(document.body.innerText || '')", timeout=10.0)
+            _switch_profile_in_lab(cdp, "lunar_martian", preset="martian_0.38g")
+            cdp.wait_for("/3\\.72|0\\.38|240/i.test(document.body.innerText || '')", timeout=10.0)
+            martian_text = cdp.eval_js("document.body.innerText")
+            self.assertNotEqual(martian_text, lunar_text)
             cdp.assert_clean_runtime()
 
     def test_t1_e7_04_lab_runs_live_in_browser_js_evolution(self) -> None:
@@ -856,13 +997,17 @@ class TestTier1E7WebPlayground(unittest.TestCase):
         with LocalStaticServer(REPO_ROOT) as srv, HeadlessCDPSession() as cdp:
             cdp.navigate(f"{srv.base_url}/lab/", wait_idle_s=1.0)
             cdp.wait_for("(document.body.innerText || '').trim().length > 40", timeout=15.0)
-            before_text = cdp.eval_js("document.body.innerText")
+            before_text = cdp.eval_js("document.body.innerText || ''")
+            before_rows = cdp.eval_js(
+                "document.querySelectorAll('table tbody tr, [data-candidate-id], [role=\"row\"], .candidate-card, .candidate-row').length"
+            )
             req_count_before = len(cdp.network_requests)
 
             _click_lab_button(cdp, r"\bevolve\b|run\s+evolution|optimize", "live evolution")
             cdp.wait_for(
                 f"(document.body.innerText || '') !== {json.dumps(before_text)} "
-                "|| /generation\\s*[:#]?\\s*[1-9]|live|evolved/i.test(document.body.innerText || '')",
+                f"|| document.querySelectorAll('table tbody tr, [data-candidate-id], [role=\"row\"], .candidate-card, .candidate-row').length !== {int(before_rows)} "
+                "|| /generation\\s*[:#]?\\s*[1-9]\\d*/i.test(document.body.innerText || '')",
                 timeout=15.0,
             )
             cdp.drain_events(0.5)

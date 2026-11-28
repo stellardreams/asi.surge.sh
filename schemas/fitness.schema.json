@@ -23,11 +23,13 @@
     },
     "genome_id": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "invention_id": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "profile_id": {
       "type": "string",
@@ -39,7 +41,8 @@
     },
     "evaluator_backend": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "qualified": {
       "type": "boolean"
@@ -48,7 +51,8 @@
       "type": "array",
       "items": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "pattern": "\\S"
       }
     },
     "gates": {
@@ -62,6 +66,10 @@
     },
     "descriptors": {
       "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
       "additionalProperties": {
         "type": "number"
       }
@@ -96,14 +104,16 @@
         },
         "unit": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S"
         },
         "margin": {
           "type": "number"
         },
         "detail": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S"
         }
       }
     },
@@ -195,6 +205,10 @@
     "FunctionalOutputObjective": {
       "type": "object",
       "required": ["score", "unit", "direction"],
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
       "properties": {
         "habitable_volume_m3": {
           "type": "number",
@@ -210,7 +224,8 @@
         },
         "unit": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S"
         },
         "direction": {
           "type": "string",

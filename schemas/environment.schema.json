@@ -25,7 +25,8 @@
     },
     "name": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "body_preset": {
       "type": "string",
@@ -33,7 +34,8 @@
     },
     "description": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "regime": {
       "$ref": "#/$defs/Regime"
@@ -44,6 +46,10 @@
     "variants": {
       "type": "object",
       "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
       "additionalProperties": {
         "$ref": "#/$defs/EnvironmentVariant"
       }
@@ -204,7 +210,8 @@
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S"
         },
         "body_preset": {
           "type": "string",
@@ -212,7 +219,8 @@
         },
         "description": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S"
         },
         "regime": {
           "$ref": "#/$defs/Regime"

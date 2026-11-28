@@ -518,6 +518,52 @@ class TestGenomeContract(unittest.TestCase):
         with self.assertRaises(ContractValidationError):
             validate_genome(bad_mat)
 
+        # Trailing newline rejected by \Z regexes (IDs, semver, materials)
+        for field, bad_val in (
+            ("genome_id", "mv-119-baseline-001\n"),
+            ("invention_id", "manna-vault-119\n"),
+            ("plugin_version", "1.0.0\n"),
+        ):
+            nl_genome = make_manna_vault_genome()
+            nl_genome[field] = bad_val
+            with self.assertRaises(ContractValidationError, msg=f"trailing newline accepted for {field}"):
+                validate_genome(nl_genome)
+
+        nl_mat = make_manna_vault_genome()
+        nl_mat["materials"]["primary_shell"] = "geopolymer_rammed_earth\n"
+        with self.assertRaises(ContractValidationError):
+            validate_genome(nl_mat)
+
+        # Unicode digits rejected by re.ASCII
+        unicode_ver = make_manna_vault_genome()
+        unicode_ver["plugin_version"] = "١.٠.٠"
+        with self.assertRaises(ContractValidationError):
+            validate_genome(unicode_ver)
+
+        # Mixed int/str extra keys raise ContractValidationError (never TypeError)
+        mixed_root = make_manna_vault_genome()
+        mixed_root[1] = "int-key"  # type: ignore[index]
+        mixed_root["extra"] = "str-key"
+        with self.assertRaises(ContractValidationError):
+            validate_genome(mixed_root)
+
+        mixed_meta = make_manna_vault_genome()
+        mixed_meta["metadata"][1] = "int-key"
+        mixed_meta["metadata"]["extra"] = "str-key"
+        with self.assertRaises(ContractValidationError):
+            validate_genome(mixed_meta)
+
+        # Intentional Python int strictness: whole-number floats rejected on integer fields
+        float_gen = make_manna_vault_genome()
+        float_gen["metadata"]["generation"] = 0.0
+        with self.assertRaises(ContractValidationError):
+            validate_genome(float_gen)
+
+        float_seed = make_manna_vault_genome()
+        float_seed["metadata"]["seed"] = 42.0
+        with self.assertRaises(ContractValidationError):
+            validate_genome(float_seed)
+
 
 class TestEnvironmentContract(unittest.TestCase):
     """Verify environment schema bounds, bool/NaN guards, and semantic consistency."""
@@ -685,6 +731,20 @@ class TestFitnessContract(unittest.TestCase):
         with self.assertRaises(ContractValidationError):
             validate_fitness(bad_range)
 
+        # functional_output rejects empty, whitespace-only, and non-string extra keys
+        for bad_key in ("", "   ", 123):
+            bad_fout = make_valid_fitness()
+            bad_fout["objectives"]["functional_output"][bad_key] = 45.0  # type: ignore[index]
+            with self.assertRaises(ContractValidationError, msg=f"accepted bad functional_output key {bad_key!r}"):
+                validate_fitness(bad_fout)
+
+        # Mixed int/str extra keys raise ContractValidationError (never TypeError)
+        mixed_fit = make_valid_fitness()
+        mixed_fit[1] = "int-key"  # type: ignore[index]
+        mixed_fit["extra"] = "str-key"
+        with self.assertRaises(ContractValidationError):
+            validate_fitness(mixed_fit)
+
 
 class TestArchiveContract(unittest.TestCase):
     """Verify archive validation across profiles, candidates, pareto_front, and map_elites."""
@@ -722,6 +782,87 @@ class TestArchiveContract(unittest.TestCase):
         bad_axis_bins["profiles"]["arctic_permafrost"]["map_elites"]["axes"][0]["bins"] = 0
         with self.assertRaises(ContractValidationError):
             validate_archive(bad_axis_bins)
+
+        # Trailing newline and Unicode digits in archive metadata
+        nl_arch_iid = make_valid_archive()
+        nl_arch_iid["invention_id"] = "manna-vault-119\n"
+        with self.assertRaises(ContractValidationError):
+            validate_archive(nl_arch_iid)
+
+        nl_arch_ver = make_valid_archive()
+        nl_arch_ver["plugin_version"] = "1.0.0\n"
+        with self.assertRaises(ContractValidationError):
+            validate_archive(nl_arch_ver)
+
+        uni_arch_ver = make_valid_archive()
+        uni_arch_ver["plugin_version"] = "١.٠.٠"
+        with self.assertRaises(ContractValidationError):
+            validate_archive(uni_arch_ver)
+
+        # Profile-key vs environment mismatch (base profile key and body preset key)
+        bad_prof_base = make_valid_archive()
+        bad_prof_base["profiles"]["equatorial_arid"]["environment"] = load_environment("arctic_permafrost")
+        with self.assertRaises(ContractValidationError):
+            validate_archive(bad_prof_base)
+
+        bad_prof_lunar = make_valid_archive()
+        bad_prof_lunar["profiles"]["lunar_0.16g"]["environment"] = load_environment(
+            "lunar_martian", variant="martian_0.38g"
+        )
+        with self.assertRaises(ContractValidationError):
+            validate_archive(bad_prof_lunar)
+
+        bad_prof_mars = make_valid_archive()
+        bad_prof_mars["profiles"]["martian_0.38g"]["environment"] = load_environment("arctic_permafrost")
+        with self.assertRaises(ContractValidationError):
+            validate_archive(bad_prof_mars)
+
+        # Out-of-bounds and wrong-length bin_indices (profile-level and top-level)
+        oob_bins = make_valid_archive()
+        oob_bins["profiles"]["arctic_permafrost"]["candidates"][0]["bin_indices"] = [8, 0]
+        with self.assertRaises(ContractValidationError):
+            validate_archive(oob_bins)
+
+        wrong_len_bins = make_valid_archive()
+        wrong_len_bins["profiles"]["arctic_permafrost"]["pareto_front"][0]["bin_indices"] = [1]
+        with self.assertRaises(ContractValidationError):
+            validate_archive(wrong_len_bins)
+
+        top_oob_bins = make_valid_archive()
+        top_oob_bins["candidates"][0]["bin_indices"] = [0, 99]
+        with self.assertRaises(ContractValidationError):
+            validate_archive(top_oob_bins)
+
+        # cell_id != cell_key inside map_elites.cells
+        bad_cell_id = make_valid_archive()
+        bad_cell_id["profiles"]["arctic_permafrost"]["map_elites"]["cells"]["3:4"]["cell_id"] = "9:9"
+        with self.assertRaises(ContractValidationError):
+            validate_archive(bad_cell_id)
+
+        top_bad_cell_id = make_valid_archive()
+        top_bad_cell_id["map_elites"]["cells"]["3:4"]["cell_id"] = "0:0"
+        with self.assertRaises(ContractValidationError):
+            validate_archive(top_bad_cell_id)
+
+        # stats counts inconsistency
+        bad_stats_qual = make_valid_archive()
+        bad_stats_qual["profiles"]["arctic_permafrost"]["stats"]["total_evaluated"] = 1
+        bad_stats_qual["profiles"]["arctic_permafrost"]["stats"]["qualified_count"] = 5
+        with self.assertRaises(ContractValidationError):
+            validate_archive(bad_stats_qual)
+
+        bad_stats_pareto = make_valid_archive()
+        bad_stats_pareto["profiles"]["arctic_permafrost"]["stats"]["qualified_count"] = 1
+        bad_stats_pareto["profiles"]["arctic_permafrost"]["stats"]["pareto_count"] = 2
+        with self.assertRaises(ContractValidationError):
+            validate_archive(bad_stats_pareto)
+
+        # Mixed int/str extra keys raise ContractValidationError (never TypeError)
+        mixed_arch = make_valid_archive()
+        mixed_arch[1] = "int-key"  # type: ignore[index]
+        mixed_arch["extra"] = "str-key"
+        with self.assertRaises(ContractValidationError):
+            validate_archive(mixed_arch)
 
 
 @unittest.skipUnless(jsonschema is not None, "jsonschema not installed in this Python interpreter")
@@ -812,6 +953,92 @@ class TestJsonSchemaParity(unittest.TestCase):
         bad_archive = make_valid_archive()
         bad_archive["profiles"] = {}
         self._assert_both_reject("archive", bad_archive, validate_archive)
+
+    def test_unicode_digits_and_whitespace_strings_and_keys_parity(self) -> None:
+        # Unicode digits in semver rejected by both contracts.py and JSON Schemas
+        uni_genome = make_manna_vault_genome()
+        uni_genome["plugin_version"] = "١.٠.٠"
+        self._assert_both_reject("genome", uni_genome, validate_genome)
+
+        uni_archive = make_valid_archive()
+        uni_archive["plugin_version"] = "١.٠.٠"
+        self._assert_both_reject("archive", uni_archive, validate_archive)
+
+        # Whitespace-only strings rejected by both contracts.py and JSON Schemas
+        ws_parent = make_manna_vault_genome()
+        ws_parent["metadata"]["parent_ids"] = ["   "]
+        self._assert_both_reject("genome", ws_parent, validate_genome)
+
+        for field in ("name", "description"):
+            ws_env = load_environment("arctic_permafrost")
+            ws_env[field] = "   "
+            self._assert_both_reject("environment", ws_env, validate_environment)
+
+        ws_var_env = load_json_strict(get_environment_path("lunar_martian"), schema_name="environment")
+        ws_var_env["variants"]["lunar_0.16g"]["name"] = "   "
+        self._assert_both_reject("environment", ws_var_env, validate_environment)
+
+        for field in ("genome_id", "invention_id", "evaluator_backend"):
+            ws_fit = make_valid_fitness()
+            ws_fit[field] = "   "
+            self._assert_both_reject("fitness", ws_fit, validate_fitness)
+
+        ws_reason = make_valid_fitness(qualified=False)
+        ws_reason["disqualification_reasons"] = ["   "]
+        self._assert_both_reject("fitness", ws_reason, validate_fitness)
+
+        for gfield in ("unit", "detail"):
+            ws_gate = make_valid_fitness()
+            ws_gate["gates"]["structural_stress"][gfield] = "   "
+            self._assert_both_reject("fitness", ws_gate, validate_fitness)
+
+        ws_fout_unit = make_valid_fitness()
+        ws_fout_unit["objectives"]["functional_output"]["unit"] = "   "
+        self._assert_both_reject("fitness", ws_fout_unit, validate_fitness)
+
+        for afield in ("evaluator_backend", "generated_at"):
+            ws_arch = make_valid_archive()
+            ws_arch[afield] = "   "
+            self._assert_both_reject("archive", ws_arch, validate_archive)
+
+        ws_cell_id = make_valid_archive()
+        ws_cell_id["profiles"]["arctic_permafrost"]["candidates"][0]["cell_id"] = "   "
+        self._assert_both_reject("archive", ws_cell_id, validate_archive)
+
+        ws_axis_name = make_valid_archive()
+        ws_axis_name["profiles"]["arctic_permafrost"]["map_elites"]["axes"][0]["name"] = "   "
+        self._assert_both_reject("archive", ws_axis_name, validate_archive)
+
+        # Empty and whitespace-only keys in open object maps rejected by both contracts.py and JSON Schemas
+        for bad_key in ("", "   "):
+            bad_params = make_manna_vault_genome()
+            bad_params["parameters"][bad_key] = 1.0
+            self._assert_both_reject("genome", bad_params, validate_genome)
+
+            bad_mats = make_manna_vault_genome()
+            bad_mats["materials"][bad_key] = "aerogel_composite"
+            self._assert_both_reject("genome", bad_mats, validate_genome)
+
+            bad_vars = load_json_strict(get_environment_path("lunar_martian"), schema_name="environment")
+            bad_vars["variants"][bad_key] = copy.deepcopy(bad_vars["variants"]["lunar_0.16g"])
+            self._assert_both_reject("environment", bad_vars, validate_environment)
+
+            bad_desc = make_valid_fitness()
+            bad_desc["descriptors"][bad_key] = 1.0
+            self._assert_both_reject("fitness", bad_desc, validate_fitness)
+
+            bad_fout = make_valid_fitness()
+            bad_fout["objectives"]["functional_output"][bad_key] = 1.0
+            self._assert_both_reject("fitness", bad_fout, validate_fitness)
+
+            bad_profs = make_valid_archive()
+            bad_profs["profiles"][bad_key] = copy.deepcopy(bad_profs["profiles"]["arctic_permafrost"])
+            self._assert_both_reject("archive", bad_profs, validate_archive)
+
+            bad_cells = make_valid_archive()
+            cand_copy = copy.deepcopy(bad_cells["profiles"]["arctic_permafrost"]["candidates"][0])
+            bad_cells["profiles"]["arctic_permafrost"]["map_elites"]["cells"][bad_key] = cand_copy
+            self._assert_both_reject("archive", bad_cells, validate_archive)
 
 
 if __name__ == "__main__":

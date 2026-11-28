@@ -32,10 +32,10 @@ GATE_NAMES = (
     "dust_grime_abrasion",
 )
 
-_GENOME_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
-_INVENTION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-_SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
-_MATERIAL_ID_RE = re.compile(r"^[a-z0-9_]+$")
+_GENOME_ID_RE = re.compile(r"^[A-Za-z0-9._-]+\Z", re.ASCII)
+_INVENTION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\Z", re.ASCII)
+_SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+\Z", re.ASCII)
+_MATERIAL_ID_RE = re.compile(r"^[a-z0-9_]+\Z", re.ASCII)
 
 _SCHEMA_FILENAMES = {
     "genome": "genome.schema.json",
@@ -69,6 +69,8 @@ def _is_bool(value: Any) -> bool:
 
 
 def _is_int(value: Any) -> bool:
+    # Intentionally strict on Python int (excluding bool and whole-number floats like 1.0)
+    # so Python callers preserve exact integer types even though JSON Schema "integer" allows 1.0.
     return isinstance(value, int) and not isinstance(value, bool)
 
 
@@ -113,6 +115,10 @@ def load_schema(name: str) -> dict[str, Any]:
     return load_json_strict(schema_path, schema_name=filename)
 
 
+def _key_sort_key(key: Any) -> tuple[str, str]:
+    return (str(type(key).__name__), str(key))
+
+
 def _check_keys(
     obj: dict[str, Any],
     required: set[str],
@@ -120,9 +126,13 @@ def _check_keys(
     prefix: str,
     errors: list[str],
 ) -> None:
-    keys = set(obj.keys())
+    raw_keys = list(obj.keys())
+    non_str_keys = sorted((k for k in raw_keys if not isinstance(k, str)), key=_key_sort_key)
+    for key in non_str_keys:
+        errors.append(f"{prefix}: object key must be a string, got {type(key).__name__} ({key!r})")
+    keys = {k for k in raw_keys if isinstance(k, str)}
     missing = sorted(required - keys)
-    extra = sorted(keys - (required | optional))
+    extra = sorted(keys - (required | optional), key=_key_sort_key)
     for key in missing:
         errors.append(f"{prefix}: missing required key '{key}'")
     for key in extra:
@@ -613,6 +623,8 @@ def _validate_fitness_into(payload: Any, prefix: str, errors: list[str]) -> None
             for k, v in fout.items():
                 if k in known_fout:
                     continue
+                if not _is_nonempty_str(k):
+                    errors.append(f"{oprefix}: key must be a non-empty string, got {k!r}")
                 if not (_is_num(v) or isinstance(v, str)):
                     errors.append(f"{oprefix}.{k}: expected finite number or string, got {v!r}")
 
@@ -651,6 +663,21 @@ def validate_fitness(payload: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+def _extract_axes_bins(grid: Any) -> list[int | None] | None:
+    if not isinstance(grid, dict):
+        return None
+    axes = grid.get("axes")
+    if not isinstance(axes, list) or len(axes) < 1:
+        return None
+    bins_list: list[int | None] = []
+    for axis in axes:
+        if isinstance(axis, dict) and _is_int(axis.get("bins")) and axis["bins"] >= 1:
+            bins_list.append(axis["bins"])
+        else:
+            bins_list.append(None)
+    return bins_list
+
+
 def _validate_archive_candidate(
     candidate: Any,
     prefix: str,
@@ -659,6 +686,7 @@ def _validate_archive_candidate(
     expected_invention_id: str | None = None,
     expected_profile_id: str | None = None,
     expected_body_preset: str | None = None,
+    axes_bins: list[int | None] | None = None,
 ) -> None:
     if not isinstance(candidate, dict):
         errors.append(f"{prefix}: candidate must be an object")
@@ -675,6 +703,17 @@ def _validate_archive_candidate(
         else:
             for i, val in enumerate(bidx):
                 _check_num_range(val, f"{prefix}.bin_indices[{i}]", errors, minimum=0, integer_only=True)
+            if axes_bins is not None:
+                if len(bidx) != len(axes_bins):
+                    errors.append(
+                        f"{prefix}.bin_indices: length {len(bidx)} != map_elites.axes length {len(axes_bins)}"
+                    )
+                else:
+                    for i, (val, nbins) in enumerate(zip(bidx, axes_bins)):
+                        if _is_int(val) and nbins is not None and not (0 <= val < nbins):
+                            errors.append(
+                                f"{prefix}.bin_indices[{i}]: index {val} out of bounds [0, {nbins})"
+                            )
 
     genome = candidate.get("genome")
     fitness = candidate.get("fitness")
@@ -748,6 +787,7 @@ def _validate_map_elites(
             if "bins" in axis:
                 _check_num_range(axis["bins"], f"{aprefix}.bins", errors, minimum=1, integer_only=True)
 
+    axes_bins = _extract_axes_bins(grid)
     cells = grid.get("cells")
     if not isinstance(cells, dict):
         errors.append(f"{prefix}.cells: must be an object")
@@ -762,7 +802,12 @@ def _validate_map_elites(
                 expected_invention_id=expected_invention_id,
                 expected_profile_id=expected_profile_id,
                 expected_body_preset=expected_body_preset,
+                axes_bins=axes_bins,
             )
+            if isinstance(cand, dict) and "cell_id" in cand and cand["cell_id"] != cell_key:
+                errors.append(
+                    f"{prefix}.cells[{cell_key!r}].cell_id: {cand['cell_id']!r} != cell key {cell_key!r}"
+                )
 
     if "coverage" in grid:
         _check_num_range(grid["coverage"], f"{prefix}.coverage", errors, minimum=0.0, maximum=1.0)
@@ -829,8 +874,27 @@ def validate_archive(payload: dict[str, Any]) -> dict[str, Any]:
             env = pdata.get("environment")
             if "environment" in pdata:
                 _validate_environment_core(env, f"{pprefix}.environment", errors, allow_variants=True)
+            if isinstance(env, dict):
+                if prof_key in VALID_PROFILE_IDS:
+                    if env.get("profile_id") != prof_key:
+                        errors.append(
+                            f"{pprefix}.environment.profile_id: expected {prof_key!r} to match profile key, "
+                            f"got {env.get('profile_id')!r}"
+                        )
+                elif prof_key in ("lunar_0.16g", "martian_0.38g"):
+                    if env.get("profile_id") != "lunar_martian":
+                        errors.append(
+                            f"{pprefix}.environment.profile_id: expected 'lunar_martian' for profile key "
+                            f"{prof_key!r}, got {env.get('profile_id')!r}"
+                        )
+                    if env.get("body_preset") != prof_key:
+                        errors.append(
+                            f"{pprefix}.environment.body_preset: expected {prof_key!r} to match profile key, "
+                            f"got {env.get('body_preset')!r}"
+                        )
             exp_pid = env.get("profile_id") if isinstance(env, dict) else None
             exp_bp = env.get("body_preset") if isinstance(env, dict) else None
+            profile_axes_bins = _extract_axes_bins(pdata.get("map_elites"))
 
             for list_key in ("candidates", "pareto_front"):
                 items = pdata.get(list_key)
@@ -846,6 +910,7 @@ def validate_archive(payload: dict[str, Any]) -> dict[str, Any]:
                             expected_invention_id=expected_iid,
                             expected_profile_id=exp_pid,
                             expected_body_preset=exp_bp,
+                            axes_bins=profile_axes_bins,
                         )
 
             if "map_elites" in pdata:
@@ -874,6 +939,28 @@ def validate_archive(payload: dict[str, Any]) -> dict[str, Any]:
                     for ik in ("total_evaluated", "qualified_count", "pareto_count"):
                         if ik in stats:
                             _check_num_range(stats[ik], f"{sprefix}.{ik}", errors, minimum=0, integer_only=True)
+                    if (
+                        "qualified_count" in stats
+                        and "total_evaluated" in stats
+                        and _is_int(stats["qualified_count"])
+                        and _is_int(stats["total_evaluated"])
+                        and stats["qualified_count"] > stats["total_evaluated"]
+                    ):
+                        errors.append(
+                            f"{sprefix}.qualified_count ({stats['qualified_count']}) > "
+                            f"total_evaluated ({stats['total_evaluated']})"
+                        )
+                    if (
+                        "pareto_count" in stats
+                        and "qualified_count" in stats
+                        and _is_int(stats["pareto_count"])
+                        and _is_int(stats["qualified_count"])
+                        and stats["pareto_count"] > stats["qualified_count"]
+                    ):
+                        errors.append(
+                            f"{sprefix}.pareto_count ({stats['pareto_count']}) > "
+                            f"qualified_count ({stats['qualified_count']})"
+                        )
                     if "map_elites_coverage" in stats:
                         _check_num_range(
                             stats["map_elites_coverage"],
@@ -883,6 +970,7 @@ def validate_archive(payload: dict[str, Any]) -> dict[str, Any]:
                             maximum=1.0,
                         )
 
+    top_axes_bins = _extract_axes_bins(payload.get("map_elites"))
     for list_key in ("candidates", "pareto_front"):
         if list_key in payload:
             items = payload[list_key]
@@ -895,6 +983,7 @@ def validate_archive(payload: dict[str, Any]) -> dict[str, Any]:
                         f"{prefix}.{list_key}[{idx}]",
                         errors,
                         expected_invention_id=expected_iid,
+                        axes_bins=top_axes_bins,
                     )
 
     if "map_elites" in payload:
