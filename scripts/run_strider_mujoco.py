@@ -118,13 +118,18 @@ def _compute_skid_steer_ctrl(
             fwd = base_torque * max(0.25, 1.0 - 0.7 * abs(turn))
         diff = base_torque * 1.4 * turn
 
+    steer_angle = max(-0.52, min(0.52, (diff / max(1.0, base_torque)) * 0.45))
     ctrls = []
     for i in range(model.nu):
         name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
-        if name.endswith("_l"):
-            ctrls.append(fwd - diff)
+        if name.startswith("steer_f_"):
+            ctrls.append(steer_angle)
+        elif name.startswith("steer_r_"):
+            ctrls.append(-steer_angle)
+        elif name.endswith("_l"):
+            ctrls.append(fwd - 0.35 * diff)
         else:
-            ctrls.append(fwd + diff)
+            ctrls.append(fwd + 0.35 * diff)
     return ctrls, wp_idx
 
 
@@ -164,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             start = time.time()
             wp_idx = 0
             ctrl_state = {"stall_start": -1.0, "recover_until": -1.0, "flipped": 0.0}
+            step_count = 0
             while viewer.is_running():
                 step_start = time.time()
                 sim_t = float(data.time)
@@ -179,11 +185,13 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     data.ctrl[:] = ctrls
                 mujoco.mj_step(model, data)
+                step_count += 1
                 qw = float(data.qpos[3])
                 if abs(qw) < 0.55 and not ctrl_state["flipped"]:
                     ctrl_state["flipped"] = 1.0
                     print(f"[t={sim_t:.1f}s] FLIPPED OVER! (qw={qw:.2f}, pos=({data.qpos[0]:.1f}, {data.qpos[1]:.1f}))")
-                viewer.sync()
+                if step_count % 4 == 0:
+                    viewer.sync()
                 dt = model.opt.timestep - (time.time() - step_start)
                 if dt > 0:
                     time.sleep(dt)

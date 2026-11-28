@@ -60,17 +60,28 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
     wheel_bodies = []
     actuators = []
     idx = 0
-    for xi in xs:
+    for axle_i, xi in enumerate(xs):
+        is_front = axle_i == len(xs) - 1
+        is_rear = axle_i == 0
+        is_corner = is_front or is_rear
         for yi in ys:
             idx += 1
             side = "l" if yi < 0 else "r"
             wname = f"wheel_{idx}_{side}"
             j_susp = f"susp_{idx}_{side}"
+            j_steer = f"steer_{idx}_{side}"
             j_drive = f"drive_{idx}_{side}"
+            steer_joint = (
+                f'        <joint name="{j_steer}" type="hinge" axis="0 0 1" '
+                f'range="-0.55 0.55" damping="8.0"/>\n'
+                if is_corner
+                else ""
+            )
             wheel_bodies.append(
                 f'      <body name="{wname}" pos="{xi:.4f} {yi:.4f} {-dh * 0.45:.4f}">\n'
                 f'        <joint name="{j_susp}" type="slide" axis="0 0 1" '
                 f'range="-0.18 0.18" stiffness="{stiff:.1f}" damping="{stiff * 0.08:.1f}"/>\n'
+                f'{steer_joint}'
                 f'        <joint name="{j_drive}" type="hinge" axis="0 1 0" damping="1.5"/>\n'
                 f'        <geom type="cylinder" size="{wr:.4f} 0.09" euler="1.5708 0 0" '
                 f'mass="14.0" friction="{friction:.3f} 0.01 0.001" rgba="0.22 0.25 0.30 1"/>\n'
@@ -80,6 +91,12 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
                 f'    <motor name="act_{idx}_{side}" joint="{j_drive}" '
                 f'ctrlrange="-{torque:.2f} {torque:.2f}" gear="1"/>'
             )
+            if is_corner:
+                pos_tag = "f" if is_front else "r"
+                actuators.append(
+                    f'    <position name="steer_{pos_tag}_{idx}_{side}" joint="{j_steer}" '
+                    f'kp="180" ctrlrange="-0.55 0.55"/>'
+                )
 
     xml = (
         f'<mujoco model="strider_m_100">\n'
