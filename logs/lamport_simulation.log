@@ -1,0 +1,48 @@
+================================================================================
+  DEEP-SPACE AMU SWARM: LAMPORT LOGICAL CLOCK DISCRETE-EVENT SIMULATION  
+  Corridor: Mars-Jupiter Orbital Network (12 - 40 min OWLT, 2*OWLT RTT)  
+  Conforming to SPEC-AMU-LAMPORT-2026-01                                  
+================================================================================
+
+[ORBITAL CONSTELLATION NODES]
+  • AMU-01       | Ares Orbital Platform (Mars)     | Radius: 1.52 AU | Clock L: 8    | Delivered: 7
+  • AMU-02       | Ceres Belt Fabricator            | Radius: 2.77 AU | Clock L: 7    | Delivered: 4
+  • AMU-03       | Vesta Sentry Relayer             | Radius: 2.36 AU | Clock L: 8    | Delivered: 3
+  • AMU-04       | Callisto Deep Logistical Hub     | Radius: 5.20 AU | Clock L: 8    | Delivered: 3
+  • SENTRY-01    | Europa Orbital Sentry            | Radius: 5.20 AU | Clock L: 8    | Delivered: 5
+
+[SIMULATION TIMELINE & NETWORK PERFORMANCE]
+  • Simulated Physical Duration   : 6.00 hours (21600 s)
+  • Total Unique Discrete Events  : 12
+  • Event Breakdown by Class      :
+      - REPLICATION      : 6
+      - SENTRY_ALERT     : 1
+      - TRANSACTION      : 5
+  • Network Packets Transmitted   : 11
+      - Successfully Delivered    : 10
+      - Dropped (Partitioned)     : 1
+      - In-Flight at End          : 0
+  • One-Way Light Time (OWLT)     : Min: 12.0m | Max: 40.0m | Avg: 28.2m
+
+[FORMAL SPECIFICATION INVARIANT VERIFICATION]
+  [PASS] Invariant 1 (Clock Monotonicity a->b => L(a)<L(b)) : All causal chains satisfied: a -> b implies L(a) < L(b)
+  [PASS] Invariant 2 & 3 (Total Causal Order & Tie-Breaking): Strict total ordering verified across 12 events.
+  [PASS] Invariant 4 (State Machine Convergence)          : Distributed causal log convergence verified across all nodes.
+
+[CANONICAL TOTAL CAUSAL ORDER LOG (SAMPLE TOP 15 EVENTS)]
+  Order | L-Time  | Node ID    | Seq   | Event ID             | Type           | Phys Time
+  ----------------------------------------------------------------------------
+  #1    | L=1    | AMU-01     | 1     | EVT-AMU-01-00001     | REPLICATION    |    0.0 min
+  #2    | L=1    | AMU-02     | 1     | EVT-AMU-02-00001     | REPLICATION    |    0.0 min
+  #3    | L=1    | AMU-03     | 1     | EVT-AMU-03-00001     | REPLICATION    |    0.0 min
+  #4    | L=1    | AMU-04     | 1     | EVT-AMU-04-00001     | REPLICATION    |    0.0 min
+  #5    | L=1    | SENTRY-01  | 1     | EVT-SENTRY-01-00001  | REPLICATION    |    0.0 min
+  #6    | L=2    | AMU-01     | 2     | EVT-AMU-01-00002     | TRANSACTION    |   10.0 min
+  #7    | L=2    | SENTRY-01  | 2     | EVT-SENTRY-01-00002  | TRANSACTION    |   15.0 min
+  #8    | L=4    | SENTRY-01  | 3     | EVT-SENTRY-01-00003  | SENTRY_ALERT   |   60.0 min
+  #9    | L=6    | AMU-01     | 3     | EVT-AMU-01-00003     | TRANSACTION    |  135.0 min
+  #10   | L=6    | AMU-02     | 2     | EVT-AMU-02-00002     | TRANSACTION    |  160.0 min
+  #11   | L=7    | AMU-01     | 4     | EVT-AMU-01-00004     | TRANSACTION    |  150.0 min
+  #12   | L=7    | AMU-02     | 3     | EVT-AMU-02-00003     | REPLICATION    |  240.0 min
+
+================================================================================
