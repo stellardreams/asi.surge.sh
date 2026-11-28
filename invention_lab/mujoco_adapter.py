@@ -98,6 +98,23 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
                     f'kp="180" ctrlrange="-0.55 0.55"/>'
                 )
 
+    # 360-degree 16-beam LiDAR ring (every 22.5 deg) mounted on the mast turret
+    lidar_sites = []
+    lidar_sensors = []
+    n_beams = 16
+    for bi in range(n_beams):
+        ang = (2.0 * math.pi * bi) / n_beams
+        # In MuJoCo, rangefinder shoots along site +Z; euler="0 1.5708 ang" points +Z horizontally at azimuth ang
+        sx = 0.16 * math.cos(ang)
+        sy = 0.16 * math.sin(ang)
+        lidar_sites.append(
+            f'      <site name="lidar_{bi:02d}" pos="{sx:.4f} {sy:.4f} {half_z + 0.44:.4f}" '
+            f'euler="0 1.5708 {ang:.4f}" size="0.02" rgba="0 1 0.6 0.8"/>'
+        )
+        lidar_sensors.append(
+            f'    <rangefinder name="rf_{bi:02d}" site="lidar_{bi:02d}" cutoff="14.0"/>'
+        )
+
     xml = (
         f'<mujoco model="strider_m_100">\n'
         f'  <compiler angle="radian" inertiafromgeom="true"/>\n'
@@ -134,11 +151,10 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         f'      <freejoint name="chassis_free"/>\n'
         f'      <camera name="front_cam" pos="{half_x + 0.08:.4f} 0 {half_z + 0.36:.4f}" '
         f'xyaxes="0 -1 0 0.25 0 0.97" fovy="65"/>\n'
-        f'      <site name="lidar_l2" pos="{half_x + 0.05:.4f} 0.35 0.12" euler="0 1.5708 0.70" size="0.03" rgba="0 1 0 0.7"/>\n'
-        f'      <site name="lidar_l1" pos="{half_x + 0.05:.4f} 0.18 0.12" euler="0 1.5708 0.35" size="0.03" rgba="0 1 0 0.7"/>\n'
-        f'      <site name="lidar_c"  pos="{half_x + 0.05:.4f} 0.00 0.12" euler="0 1.5708 0.00" size="0.03" rgba="0 1 0 0.7"/>\n'
-        f'      <site name="lidar_r1" pos="{half_x + 0.05:.4f} -0.18 0.12" euler="0 1.5708 -0.35" size="0.03" rgba="0 1 0 0.7"/>\n'
-        f'      <site name="lidar_r2" pos="{half_x + 0.05:.4f} -0.35 0.12" euler="0 1.5708 -0.70" size="0.03" rgba="0 1 0 0.7"/>\n'
+        f'      <geom name="lidar_turret" type="cylinder" pos="0 0 {half_z + 0.42:.4f}" size="0.14 0.06" '
+        f'mass="2.0" rgba="0.12 0.14 0.18 1"/>\n'
+        + "\n".join(lidar_sites)
+        + "\n"
         f'      <geom name="chassis_deck" type="box" size="{half_x:.4f} {half_y * 0.82:.4f} {half_z:.4f}" '
         f'mass="{chassis_mass:.2f}" rgba="0.20 0.55 0.85 1"/>\n'
         f'      <body name="latch_payload" pos="0 0 {half_z + 0.18:.4f}">\n'
@@ -152,12 +168,8 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         + "\n".join(actuators)
         + "\n  </actuator>\n"
         f'  <sensor>\n'
-        f'    <rangefinder name="rf_l2" site="lidar_l2" cutoff="12.0"/>\n'
-        f'    <rangefinder name="rf_l1" site="lidar_l1" cutoff="12.0"/>\n'
-        f'    <rangefinder name="rf_c"  site="lidar_c"  cutoff="12.0"/>\n'
-        f'    <rangefinder name="rf_r1" site="lidar_r1" cutoff="12.0"/>\n'
-        f'    <rangefinder name="rf_r2" site="lidar_r2" cutoff="12.0"/>\n'
-        f'  </sensor>\n'
+        + "\n".join(lidar_sensors)
+        + "\n  </sensor>\n"
         f'</mujoco>\n'
     )
     # Always verify well-formed XML
