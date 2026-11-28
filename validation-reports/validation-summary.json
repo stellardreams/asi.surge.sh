@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-11-28T03:56:32.836Z",
+  "allValid": true,
+  "results": [
+    {
+      "name": "AMU-v1",
+      "isValid": true,
+      "errors": []
+    },
+    {
+      "name": "AMU-v2",
+      "isValid": true,
+      "errors": []
+    },
+    {
+      "name": "O'Neill-v1",
+      "isValid": true,
+      "errors": []
+    }
+  ]
+}

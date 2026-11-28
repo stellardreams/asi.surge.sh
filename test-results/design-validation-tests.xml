@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Design Validation" tests="3" failures="0">
+    <testcase name="Validate AMU-v1" classname="DesignValidator">
+
+    </testcase>
+    <testcase name="Validate AMU-v2" classname="DesignValidator">
+
+    </testcase>
+    <testcase name="Validate O'Neill-v1" classname="DesignValidator">
+
+    </testcase>
+  </testsuite>
+</testsuites>
