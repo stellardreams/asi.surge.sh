@@ -24,23 +24,22 @@ from invention_lab.environments import load_environment
 from invention_lab.mujoco_adapter import build_strider_mjcf
 from invention_lab.plugins import get_plugin
 
-# Obstacle-zone waypoints inside the 24m x 24m fenced arena (stays well inside +-12m fences)
+# Mission Objective Sites inside the 24m x 24m fenced arena
 ARENA_WAYPOINTS: tuple[tuple[str, float, float], ...] = (
-    ("East Ridge", 6.5, 0.0),
-    ("North Ramp", 0.0, 6.8),
-    ("NW Rock Field", -5.5, 5.2),
-    ("West Washboard", -6.2, -2.0),
-    ("South Bump", 0.0, -6.2),
-    ("SE Turnaround", 5.8, -5.2),
+    ("Mission Site 1 (East Ridge)", 6.5, 0.0),
+    ("Mission Site 2 (NW Sampling)", -5.5, 5.2),
+    ("Mission Site 3 (South Compaction)", 0.0, -6.2),
 )
 
-# Tip-over hazard centers (x, y, safe_radius_m) matching mujoco_adapter.py
+# Tip-over hazards & pitfall craters (x, y, safe_radius_m) matching mujoco_adapter.py
 HAZARD_ZONES: tuple[tuple[float, float, float], ...] = (
     (3.8, 3.8, 2.6),
     (-3.8, -4.5, 2.6),
     (3.2, -3.2, 2.2),
     (-2.8, 2.6, 2.2),
     (0.5, 1.8, 2.0),
+    (-1.5, -3.5, 2.4),  # Pitfall Crater 1
+    (5.2, 5.2, 2.4),    # Pitfall Crater 2
 )
 
 
@@ -73,10 +72,33 @@ def _compute_skid_steer_ctrl(
             ctrl_state["scan_logged"] = True
         return [0.0] * model.nu, wp_idx
 
-    _, tx, ty = ARENA_WAYPOINTS[wp_idx]
-    if math.hypot(tx - x, ty - y) < 2.0:
+    # Phase 2: CORA-M ARM OPERATION at reached Mission Objective
+    cora_until = float(ctrl_state["cora_until"])
+    cora_pose = (0.0, -0.35, -0.9, 0.3)  # Stowed travel pose (yaw, shoulder, elbow, wrist)
+    if sim_t < cora_until:
+        phase = (cora_until - sim_t) * 2.2
+        cora_pose = (0.45 * math.sin(phase), 0.75, 0.65, 0.55)
+        ctrls = []
+        for i in range(model.nu):
+            name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
+            if name == "cora_act_yaw":
+                ctrls.append(cora_pose[0])
+            elif name == "cora_act_shoulder":
+                ctrls.append(cora_pose[1])
+            elif name == "cora_act_elbow":
+                ctrls.append(cora_pose[2])
+            elif name == "cora_act_wrist":
+                ctrls.append(cora_pose[3])
+            else:
+                ctrls.append(0.0)
+        return ctrls, wp_idx
+
+    wp_name, tx, ty = ARENA_WAYPOINTS[wp_idx]
+    if math.hypot(tx - x, ty - y) < 2.1:
+        print(f"[t={sim_t:.1f}s] MISSION: Reached {wp_name}! Deploying CORA-M arm for 3.0s...")
         wp_idx = (wp_idx + 1) % len(ARENA_WAYPOINTS)
-        ctrl_state["scan_until"] = sim_t + 0.8
+        ctrl_state["cora_until"] = sim_t + 3.0
+        ctrl_state["scan_until"] = sim_t + 3.8
         ctrl_state["scan_logged"] = False
         return [0.0] * model.nu, wp_idx
 
@@ -161,7 +183,15 @@ def _compute_skid_steer_ctrl(
     ctrls = []
     for i in range(model.nu):
         name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
-        if name.startswith("steer_f_"):
+        if name == "cora_act_yaw":
+            ctrls.append(cora_pose[0])
+        elif name == "cora_act_shoulder":
+            ctrls.append(cora_pose[1])
+        elif name == "cora_act_elbow":
+            ctrls.append(cora_pose[2])
+        elif name == "cora_act_wrist":
+            ctrls.append(cora_pose[3])
+        elif name.startswith("steer_f_"):
             ctrls.append(steer_angle)
         elif name.startswith("steer_r_"):
             ctrls.append(-steer_angle)
@@ -210,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
             ctrl_state: dict[str, object] = {
                 "stall_start": -1.0,
                 "recover_until": -1.0,
+                "cora_until": -1.0,
                 "scan_until": 1.8,
                 "scan_logged": False,
                 "stuck_zones": [],
