@@ -15,6 +15,10 @@
   - [`cad_and_blender/tangency_eval/amu_surface_strider_fea.png`](../cad_and_blender/tangency_eval/amu_surface_strider_fea.png)
   - [`cad_and_blender/tangency_eval/amu_surface_strider_thermal_fea.png`](../cad_and_blender/tangency_eval/amu_surface_strider_thermal_fea.png)
 
+| STRIDER-M Surface Transporter Architecture | Coupled 316L Turret Collar FEA |
+| :---: | :---: |
+| ![STRIDER-M Surface Transporter](../img/portfolio/amu/amu-surface-v2-1-iso.png) | ![Coupled 316L Turret Collar FEA](../cad_and_blender/tangency_eval/amu_surface_strider_fea.png) |
+
 ---
 
 ## 1. Universal Planetary Surface Scope & Multi-Gravity Environmental Envelope

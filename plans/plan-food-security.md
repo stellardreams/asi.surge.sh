@@ -6,6 +6,10 @@
 > **Governing Framework**: [`plans/SPACE_FLOURISHING_FRAMEWORK.md`](SPACE_FLOURISHING_FRAMEWORK.md)  
 > **Related Child Tracks**: [#1](https://github.com/stellardreams/asi.surge.sh/issues/1) (Nunavut Food Sovereignty), [#119](https://github.com/stellardreams/asi.surge.sh/issues/119) (The New Manna Machine: Automated Earthen Bio-Habitats)
 
+| Orbital Greenhouse Agriculture | High-Latitude Food Sovereignty |
+| :---: | :---: |
+| ![Stage-2 Orbital Greenhouse Agriculture](../img/portfolio/amu/amu-orbiting-greenhouses.png) | ![Heritage Food Production](../img/heritage_greenhouse.png) |
+
 ---
 
 ## 1. Context & Motivation
