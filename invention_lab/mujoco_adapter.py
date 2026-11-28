@@ -127,6 +127,17 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
             f'    <rangefinder name="rf_trunk_{ti}" site="trunk_lidar_{ti}" cutoff="10.0"/>'
         )
 
+    # Third LiDAR array mounted on the front bumper (5 beams covering front +-60 deg for nearby low boulders)
+    for fi, fang in enumerate(trunk_angles):
+        fy = 0.28 * math.sin(fang)
+        lidar_sites.append(
+            f'      <site name="front_lidar_{fi}" pos="{half_x + 0.06:.4f} {fy:.4f} 0.02" '
+            f'zaxis="{math.cos(fang):.4f} {math.sin(fang):.4f} -0.05" size="0.025" rgba="0.2 0.85 1 0.9"/>'
+        )
+        lidar_sensors.append(
+            f'    <rangefinder name="rf_front_{fi}" site="front_lidar_{fi}" cutoff="10.0"/>'
+        )
+
     xml = (
         f'<mujoco model="strider_m_100">\n'
         f'  <compiler angle="radian" inertiafromgeom="true"/>\n'
