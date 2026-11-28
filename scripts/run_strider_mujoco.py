@@ -180,6 +180,7 @@ def _compute_skid_steer_ctrl(
     """Scan-first 4-corner steering controller with 360° LiDAR and onboard stuck-spot memory."""
     x, y = float(data.qpos[0]), float(data.qpos[1])
     vx, vy = float(data.qvel[0]), float(data.qvel[1])
+    wz = float(data.qvel[5])
     speed = math.hypot(vx, vy)
     qw, qx, qy, qz = (float(data.qpos[3]), float(data.qpos[4]), float(data.qpos[5]), float(data.qpos[6]))
     yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
@@ -299,17 +300,40 @@ def _compute_skid_steer_ctrl(
         if abs(y) > 9.0:
             fy -= math.copysign(3.0 * (abs(y) - 9.0), y)
 
+        # Live 360° 16-beam LiDAR close-range safety nudge (engaged continuously while driving)
+        if avoid_hazards and len(data.sensordata) >= 16:
+            for bi in range(16):
+                d = float(data.sensordata[bi])
+                if 0.0 < d < 2.8:
+                    world_ang = yaw + (2.0 * math.pi * bi) / 16
+                    push = 1.1 * (2.8 - d) / 2.8
+                    fx -= math.cos(world_ang) * push
+                    fy -= math.sin(world_ang) * push
+
+        # Live beacon + LiDAR telemetry heartbeat every 1.5s
+        last_hb = float(ctrl_state.get("last_hb", -2.0))
+        if sim_t - last_hb >= 1.5:
+            valid = [float(d) for d in data.sensordata[:16] if float(d) > 0.0] if len(data.sensordata) >= 16 else []
+            nearest = min(valid) if valid else 14.0
+            dist_goal = math.hypot(tx - x, ty - y)
+            print(
+                f"[t={sim_t:5.1f}s] BEACON↔STRIDER: {wp_name} (dist={dist_goal:.1f}m) | "
+                f"LiDAR min={nearest:.2f}m | v={speed:.2f}m/s | delivered={ctrl_state['delivered']}/3"
+            )
+            ctrl_state["last_hb"] = sim_t
+
         desired_yaw = math.atan2(fy, fx)
         err = math.atan2(math.sin(desired_yaw - yaw), math.cos(desired_yaw - yaw))
-        turn = max(-1.0, min(1.0, err * 1.8))
+        # PD steering with yaw-rate damping (-0.9 * wz) to prevent low-gravity spinning
+        turn = max(-1.0, min(1.0, 1.1 * err - 0.9 * wz))
 
-        if abs(err) > 1.1:
+        if abs(err) > 1.2:
             fwd = 0.0
-        elif speed > 3.2:
+        elif speed > 2.6:
             fwd = 0.0
         else:
-            fwd = base_torque * max(0.45, 1.0 - 0.5 * abs(turn))
-        diff = base_torque * 1.6 * turn
+            fwd = base_torque * max(0.40, 1.0 - 0.55 * abs(turn))
+        diff = base_torque * 0.9 * turn
 
     steer_angle = max(-0.52, min(0.52, (diff / max(1.0, base_torque)) * 0.45))
     ctrls = []
