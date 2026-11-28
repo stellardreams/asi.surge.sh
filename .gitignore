@@ -61,6 +61,7 @@ htmlcov/
 # reference renders (see cad_and_blender/**/renders/) tracked — those are
 # release artefacts and are intentionally NOT ignored.
 *.step
+!cad_and_blender/freecad/step_exports/amu_manna_machine_v1.step
 *.stp
 *.stl
 *.3mf
