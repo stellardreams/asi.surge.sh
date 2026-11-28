@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "lunar_martian",
+  "name": "Lunar / Martian Regolith (Lunar South Pole 0.16g)",
+  "body_preset": "lunar_0.16g",
+  "description": "Extraterrestrial regolith regime defaulting to Lunar South Pole 0.16g (-180 C to +110 C vacuum, 420 mSv/yr radiation, 4.5 kV electrostatic abrasive regolith) with selectable Martian 0.38g variant.",
+  "regime": {
+    "gravity_m_s2": 1.625,
+    "ambient_temp_min_c": -180.0,
+    "ambient_temp_max_c": 110.0,
+    "internal_target_min_c": 16.0,
+    "internal_target_max_c": 25.0,
+    "freeze_thaw_cycles_yr": 26,
+    "atmospheric_pressure_kpa": 0.0,
+    "snow_overburden_kpa": 0.0,
+    "wind_gust_m_s": 0.0,
+    "solar_flux_w_m2": 1361.0,
+    "radiation_unshielded_msv_yr": 420.0,
+    "dust_abrasion_index": 0.95,
+    "dust_particle_um": 20.0,
+    "electrostatic_regolith_kv": 4.5,
+    "soil_bearing_limit_kpa": 25.0
+  },
+  "survival_thresholds": {
+    "min_structural_fos": 1.5,
+    "max_bearing_pressure_kpa": 25.0,
+    "min_internal_temp_c": 10.0,
+    "max_internal_temp_c": 30.0,
+    "max_thermal_cycle_stress_ratio": 0.85,
+    "max_radiation_dose_msv_yr": 50.0,
+    "min_dust_seal_margin": 1.0
+  },
+  "variants": {
+    "lunar_0.16g": {
+      "name": "Lunar / Martian Regolith (Lunar South Pole 0.16g)",
+      "body_preset": "lunar_0.16g",
+      "description": "Lunar South Pole 0.16g vacuum regime (-180 C to +110 C, 420 mSv/yr GCR/SPE dose, 4.5 kV electrostatic abrasive regolith).",
+      "regime": {
+        "gravity_m_s2": 1.625,
+        "ambient_temp_min_c": -180.0,
+        "ambient_temp_max_c": 110.0,
+        "internal_target_min_c": 16.0,
+        "internal_target_max_c": 25.0,
+        "freeze_thaw_cycles_yr": 26,
+        "atmospheric_pressure_kpa": 0.0,
+        "snow_overburden_kpa": 0.0,
+        "wind_gust_m_s": 0.0,
+        "solar_flux_w_m2": 1361.0,
+        "radiation_unshielded_msv_yr": 420.0,
+        "dust_abrasion_index": 0.95,
+        "dust_particle_um": 20.0,
+        "electrostatic_regolith_kv": 4.5,
+        "soil_bearing_limit_kpa": 25.0
+      },
+      "survival_thresholds": {
+        "min_structural_fos": 1.5,
+        "max_bearing_pressure_kpa": 25.0,
+        "min_internal_temp_c": 10.0,
+        "max_internal_temp_c": 30.0,
+        "max_thermal_cycle_stress_ratio": 0.85,
+        "max_radiation_dose_msv_yr": 50.0,
+        "min_dust_seal_margin": 1.0
+      }
+    },
+    "martian_0.38g": {
+      "name": "Lunar / Martian Regolith (Martian Planitia 0.38g)",
+      "body_preset": "martian_0.38g",
+      "description": "Martian Planitia 0.38g CO2 atmosphere regime (0.61 kPa, -125 C to +22 C, 365 diurnal cycles/yr, 45 m/s fine 3 um dust storms, 240 mSv/yr dose).",
+      "regime": {
+        "gravity_m_s2": 3.721,
+        "ambient_temp_min_c": -125.0,
+        "ambient_temp_max_c": 22.0,
+        "internal_target_min_c": 16.0,
+        "internal_target_max_c": 25.0,
+        "freeze_thaw_cycles_yr": 365,
+        "atmospheric_pressure_kpa": 0.61,
+        "snow_overburden_kpa": 0.0,
+        "wind_gust_m_s": 45.0,
+        "solar_flux_w_m2": 590.0,
+        "radiation_unshielded_msv_yr": 240.0,
+        "dust_abrasion_index": 0.85,
+        "dust_particle_um": 3.0,
+        "electrostatic_regolith_kv": 1.8,
+        "soil_bearing_limit_kpa": 30.0
+      },
+      "survival_thresholds": {
+        "min_structural_fos": 1.5,
+        "max_bearing_pressure_kpa": 30.0,
+        "min_internal_temp_c": 10.0,
+        "max_internal_temp_c": 30.0,
+        "max_thermal_cycle_stress_ratio": 0.85,
+        "max_radiation_dose_msv_yr": 50.0,
+        "min_dust_seal_margin": 1.0
+      }
+    }
+  }
+}

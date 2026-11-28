@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "arctic_permafrost",
+  "name": "Arctic Permafrost (Nunavut / Polar Tundra)",
+  "body_preset": "earth_arctic",
+  "description": "Sub-zero permafrost regime with -40 C extreme cold, heavy 15.0 kPa snow overburden, 55 m/s polar wind gusts, 220 freeze-thaw cycles/yr, and low 25 kPa thawing permafrost bearing capacity.",
+  "regime": {
+    "gravity_m_s2": 9.80665,
+    "ambient_temp_min_c": -40.0,
+    "ambient_temp_max_c": 8.0,
+    "internal_target_min_c": 14.0,
+    "internal_target_max_c": 26.0,
+    "freeze_thaw_cycles_yr": 220,
+    "atmospheric_pressure_kpa": 101.325,
+    "snow_overburden_kpa": 15.0,
+    "wind_gust_m_s": 55.0,
+    "solar_flux_w_m2": 450.0,
+    "radiation_unshielded_msv_yr": 0.6,
+    "dust_abrasion_index": 0.25,
+    "dust_particle_um": 50.0,
+    "electrostatic_regolith_kv": 0.0,
+    "soil_bearing_limit_kpa": 25.0
+  },
+  "survival_thresholds": {
+    "min_structural_fos": 1.5,
+    "max_bearing_pressure_kpa": 25.0,
+    "min_internal_temp_c": 10.0,
+    "max_internal_temp_c": 30.0,
+    "max_thermal_cycle_stress_ratio": 0.85,
+    "max_radiation_dose_msv_yr": 50.0,
+    "min_dust_seal_margin": 1.0
+  }
+}

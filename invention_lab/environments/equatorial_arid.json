@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "equatorial_arid",
+  "name": "Equatorial / Arid (Sub-Saharan & Desert Triage)",
+  "body_preset": "earth_arid",
+  "description": "High-insolation desert regime with +45 C extreme heat, 1050 W/m2 peak solar flux, diurnal thermal expansion stress, and 10 um fine abrasive dust/grime ingress.",
+  "regime": {
+    "gravity_m_s2": 9.80665,
+    "ambient_temp_min_c": 12.0,
+    "ambient_temp_max_c": 45.0,
+    "internal_target_min_c": 15.0,
+    "internal_target_max_c": 26.0,
+    "freeze_thaw_cycles_yr": 5,
+    "atmospheric_pressure_kpa": 101.325,
+    "snow_overburden_kpa": 0.0,
+    "wind_gust_m_s": 38.0,
+    "solar_flux_w_m2": 1050.0,
+    "radiation_unshielded_msv_yr": 0.8,
+    "dust_abrasion_index": 0.78,
+    "dust_particle_um": 10.0,
+    "electrostatic_regolith_kv": 0.2,
+    "soil_bearing_limit_kpa": 45.0
+  },
+  "survival_thresholds": {
+    "min_structural_fos": 1.5,
+    "max_bearing_pressure_kpa": 45.0,
+    "min_internal_temp_c": 10.0,
+    "max_internal_temp_c": 30.0,
+    "max_thermal_cycle_stress_ratio": 0.85,
+    "max_radiation_dose_msv_yr": 50.0,
+    "min_dust_seal_margin": 1.0
+  }
+}

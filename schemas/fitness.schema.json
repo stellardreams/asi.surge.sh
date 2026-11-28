@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asi.surge.sh/schemas/fitness.schema.json",
+  "title": "General Invention Lab Fitness Contract",
+  "description": "Evaluation output emitted by both Python PhysicsEvaluator and browser engine.js.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "genome_id",
+    "invention_id",
+    "profile_id",
+    "evaluator_backend",
+    "qualified",
+    "disqualification_reasons",
+    "gates",
+    "objectives"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0.0"]
+    },
+    "genome_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "invention_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile_id": {
+      "type": "string",
+      "enum": ["arctic_permafrost", "equatorial_arid", "lunar_martian"]
+    },
+    "body_preset": {
+      "type": "string",
+      "enum": ["earth_arctic", "earth_arid", "lunar_0.16g", "martian_0.38g"]
+    },
+    "evaluator_backend": {
+      "type": "string",
+      "minLength": 1
+    },
+    "qualified": {
+      "type": "boolean"
+    },
+    "disqualification_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "gates": {
+      "$ref": "#/$defs/Gates"
+    },
+    "objectives": {
+      "$ref": "#/$defs/Objectives"
+    },
+    "pareto": {
+      "$ref": "#/$defs/ParetoMetrics"
+    },
+    "descriptors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    }
+  },
+  "$defs": {
+    "GateResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "metric", "limit", "unit", "margin", "detail"],
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "metric": {
+          "type": "number"
+        },
+        "limit": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "margin": {
+          "type": "number"
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "structural_stress",
+        "thermal_envelope",
+        "radiation_shielding",
+        "dust_grime_abrasion"
+      ],
+      "properties": {
+        "structural_stress": {
+          "$ref": "#/$defs/GateResult"
+        },
+        "thermal_envelope": {
+          "$ref": "#/$defs/GateResult"
+        },
+        "radiation_shielding": {
+          "$ref": "#/$defs/GateResult"
+        },
+        "dust_grime_abrasion": {
+          "$ref": "#/$defs/GateResult"
+        }
+      }
+    },
+    "MassEmbodiedEnergyObjective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mass_kg", "embodied_energy_mj", "score", "direction"],
+      "properties": {
+        "mass_kg": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "embodied_energy_mj": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["minimize"]
+        }
+      }
+    },
+    "FabricationTimeObjective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit", "direction"],
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["hr"]
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["minimize"]
+        }
+      }
+    },
+    "DurabilityObjective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit", "direction"],
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["hr"]
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["maximize"]
+        }
+      }
+    },
+    "FunctionalOutputObjective": {
+      "type": "object",
+      "required": ["score", "unit", "direction"],
+      "properties": {
+        "habitable_volume_m3": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "crop_yield_kg_yr": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["maximize"]
+        }
+      },
+      "additionalProperties": {
+        "type": ["number", "string"]
+      }
+    },
+    "Objectives": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mass_embodied_energy",
+        "fabrication_time_hr",
+        "durability_mtbf_hr",
+        "functional_output"
+      ],
+      "properties": {
+        "mass_embodied_energy": {
+          "$ref": "#/$defs/MassEmbodiedEnergyObjective"
+        },
+        "fabrication_time_hr": {
+          "$ref": "#/$defs/FabricationTimeObjective"
+        },
+        "durability_mtbf_hr": {
+          "$ref": "#/$defs/DurabilityObjective"
+        },
+        "functional_output": {
+          "$ref": "#/$defs/FunctionalOutputObjective"
+        }
+      }
+    },
+    "ParetoMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rank", "crowding_distance"],
+      "properties": {
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "crowding_distance": {
+          "type": "number",
+          "minimum": 0.0
+        }
+      }
+    }
+  }
+}

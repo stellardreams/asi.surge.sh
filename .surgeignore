@@ -22,3 +22,6 @@ plans/*.md
 package.json
 package-lock.json
 hardhat.config.js
+invention_lab
+schemas
+.pytest_cache

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asi.surge.sh/schemas/genome.schema.json",
+  "title": "General Invention Lab Genome Contract",
+  "description": "Invention-agnostic parametric genome envelope shared between Python/FieldCraft and the static web playground.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "genome_id",
+    "invention_id",
+    "plugin_version",
+    "parameters",
+    "materials",
+    "metadata"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0.0"]
+    },
+    "genome_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "invention_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "plugin_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "parameters": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": ["number", "integer", "string", "boolean"]
+      }
+    },
+    "materials": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[a-z0-9_]+$"
+      }
+    },
+    "metadata": {
+      "$ref": "#/$defs/GenomeMetadata"
+    }
+  },
+  "$defs": {
+    "GenomeMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generation", "seed", "parent_ids", "origin"],
+      "properties": {
+        "generation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parent_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "origin": {
+          "type": "string",
+          "enum": ["nsga2", "map_elites", "manual", "playground", "seed"]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

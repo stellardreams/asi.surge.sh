@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asi.surge.sh/schemas/environment.schema.json",
+  "title": "General Invention Lab Environment Profile Contract",
+  "description": "Swappable machine-readable planetary/terrestrial physical regime and hard survival thresholds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_id",
+    "name",
+    "body_preset",
+    "description",
+    "regime",
+    "survival_thresholds"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0.0"]
+    },
+    "profile_id": {
+      "type": "string",
+      "enum": ["arctic_permafrost", "equatorial_arid", "lunar_martian"]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "body_preset": {
+      "type": "string",
+      "enum": ["earth_arctic", "earth_arid", "lunar_0.16g", "martian_0.38g"]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "regime": {
+      "$ref": "#/$defs/Regime"
+    },
+    "survival_thresholds": {
+      "$ref": "#/$defs/SurvivalThresholds"
+    },
+    "variants": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/EnvironmentVariant"
+      }
+    }
+  },
+  "$defs": {
+    "Regime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gravity_m_s2",
+        "ambient_temp_min_c",
+        "ambient_temp_max_c",
+        "internal_target_min_c",
+        "internal_target_max_c",
+        "freeze_thaw_cycles_yr",
+        "atmospheric_pressure_kpa",
+        "snow_overburden_kpa",
+        "wind_gust_m_s",
+        "solar_flux_w_m2",
+        "radiation_unshielded_msv_yr",
+        "dust_abrasion_index",
+        "dust_particle_um",
+        "electrostatic_regolith_kv",
+        "soil_bearing_limit_kpa"
+      ],
+      "properties": {
+        "gravity_m_s2": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 50.0
+        },
+        "ambient_temp_min_c": {
+          "type": "number",
+          "minimum": -273.15,
+          "maximum": 200.0
+        },
+        "ambient_temp_max_c": {
+          "type": "number",
+          "minimum": -273.15,
+          "maximum": 300.0
+        },
+        "internal_target_min_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 60.0
+        },
+        "internal_target_max_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 80.0
+        },
+        "freeze_thaw_cycles_yr": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "atmospheric_pressure_kpa": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 10000.0
+        },
+        "snow_overburden_kpa": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 500.0
+        },
+        "wind_gust_m_s": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 300.0
+        },
+        "solar_flux_w_m2": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 5000.0
+        },
+        "radiation_unshielded_msv_yr": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 100000.0
+        },
+        "dust_abrasion_index": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "dust_particle_um": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 10000.0
+        },
+        "electrostatic_regolith_kv": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 100.0
+        },
+        "soil_bearing_limit_kpa": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 10000.0
+        }
+      }
+    },
+    "SurvivalThresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_structural_fos",
+        "max_bearing_pressure_kpa",
+        "min_internal_temp_c",
+        "max_internal_temp_c",
+        "max_thermal_cycle_stress_ratio",
+        "max_radiation_dose_msv_yr",
+        "min_dust_seal_margin"
+      ],
+      "properties": {
+        "min_structural_fos": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 100.0
+        },
+        "max_bearing_pressure_kpa": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 10000.0
+        },
+        "min_internal_temp_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 60.0
+        },
+        "max_internal_temp_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 80.0
+        },
+        "max_thermal_cycle_stress_ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0
+        },
+        "max_radiation_dose_msv_yr": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 1000.0
+        },
+        "min_dust_seal_margin": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 20.0
+        }
+      }
+    },
+    "EnvironmentVariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body_preset": {
+          "type": "string",
+          "enum": ["earth_arctic", "earth_arid", "lunar_0.16g", "martian_0.38g"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "regime": {
+          "$ref": "#/$defs/Regime"
+        },
+        "survival_thresholds": {
+          "$ref": "#/$defs/SurvivalThresholds"
+        }
+      }
+    }
+  }
+}

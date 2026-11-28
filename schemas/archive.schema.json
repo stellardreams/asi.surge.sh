@@ -1,0 +1,754 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asi.surge.sh/schemas/archive.schema.json",
+  "title": "General Invention Lab Static Archive Contract",
+  "description": "Pre-computed static archive bundling evaluated Pareto & MAP-Elites candidates across swappable environment profiles.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "invention_id",
+    "plugin_version",
+    "evaluator_backend",
+    "generated_at",
+    "profiles"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0.0"]
+    },
+    "invention_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "plugin_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "evaluator_backend": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profiles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/ProfileArchive"
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ArchiveCandidate"
+      }
+    },
+    "pareto_front": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ArchiveCandidate"
+      }
+    },
+    "map_elites": {
+      "$ref": "#/$defs/MapElitesGrid"
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "GenomeMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generation", "seed", "parent_ids", "origin"],
+      "properties": {
+        "generation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parent_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "origin": {
+          "type": "string",
+          "enum": ["nsga2", "map_elites", "manual", "playground", "seed"]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "Genome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "genome_id",
+        "invention_id",
+        "plugin_version",
+        "parameters",
+        "materials",
+        "metadata"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "enum": ["1.0.0"]
+        },
+        "genome_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        "invention_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "plugin_version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "parameters": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": ["number", "integer", "string", "boolean"]
+          }
+        },
+        "materials": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "metadata": {
+          "$ref": "#/$defs/GenomeMetadata"
+        }
+      }
+    },
+    "Regime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gravity_m_s2",
+        "ambient_temp_min_c",
+        "ambient_temp_max_c",
+        "internal_target_min_c",
+        "internal_target_max_c",
+        "freeze_thaw_cycles_yr",
+        "atmospheric_pressure_kpa",
+        "snow_overburden_kpa",
+        "wind_gust_m_s",
+        "solar_flux_w_m2",
+        "radiation_unshielded_msv_yr",
+        "dust_abrasion_index",
+        "dust_particle_um",
+        "electrostatic_regolith_kv",
+        "soil_bearing_limit_kpa"
+      ],
+      "properties": {
+        "gravity_m_s2": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 50.0
+        },
+        "ambient_temp_min_c": {
+          "type": "number",
+          "minimum": -273.15,
+          "maximum": 200.0
+        },
+        "ambient_temp_max_c": {
+          "type": "number",
+          "minimum": -273.15,
+          "maximum": 300.0
+        },
+        "internal_target_min_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 60.0
+        },
+        "internal_target_max_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 80.0
+        },
+        "freeze_thaw_cycles_yr": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "atmospheric_pressure_kpa": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 10000.0
+        },
+        "snow_overburden_kpa": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 500.0
+        },
+        "wind_gust_m_s": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 300.0
+        },
+        "solar_flux_w_m2": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 5000.0
+        },
+        "radiation_unshielded_msv_yr": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 100000.0
+        },
+        "dust_abrasion_index": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "dust_particle_um": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 10000.0
+        },
+        "electrostatic_regolith_kv": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 100.0
+        },
+        "soil_bearing_limit_kpa": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 10000.0
+        }
+      }
+    },
+    "SurvivalThresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_structural_fos",
+        "max_bearing_pressure_kpa",
+        "min_internal_temp_c",
+        "max_internal_temp_c",
+        "max_thermal_cycle_stress_ratio",
+        "max_radiation_dose_msv_yr",
+        "min_dust_seal_margin"
+      ],
+      "properties": {
+        "min_structural_fos": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 100.0
+        },
+        "max_bearing_pressure_kpa": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 10000.0
+        },
+        "min_internal_temp_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 60.0
+        },
+        "max_internal_temp_c": {
+          "type": "number",
+          "minimum": -50.0,
+          "maximum": 80.0
+        },
+        "max_thermal_cycle_stress_ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0
+        },
+        "max_radiation_dose_msv_yr": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 1000.0
+        },
+        "min_dust_seal_margin": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 20.0
+        }
+      }
+    },
+    "EnvironmentVariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body_preset": {
+          "type": "string",
+          "enum": ["earth_arctic", "earth_arid", "lunar_0.16g", "martian_0.38g"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "regime": {
+          "$ref": "#/$defs/Regime"
+        },
+        "survival_thresholds": {
+          "$ref": "#/$defs/SurvivalThresholds"
+        }
+      }
+    },
+    "Environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "profile_id",
+        "name",
+        "body_preset",
+        "description",
+        "regime",
+        "survival_thresholds"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "enum": ["1.0.0"]
+        },
+        "profile_id": {
+          "type": "string",
+          "enum": ["arctic_permafrost", "equatorial_arid", "lunar_martian"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body_preset": {
+          "type": "string",
+          "enum": ["earth_arctic", "earth_arid", "lunar_0.16g", "martian_0.38g"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "regime": {
+          "$ref": "#/$defs/Regime"
+        },
+        "survival_thresholds": {
+          "$ref": "#/$defs/SurvivalThresholds"
+        },
+        "variants": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/EnvironmentVariant"
+          }
+        }
+      }
+    },
+    "GateResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "metric", "limit", "unit", "margin", "detail"],
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "metric": {
+          "type": "number"
+        },
+        "limit": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "margin": {
+          "type": "number"
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "structural_stress",
+        "thermal_envelope",
+        "radiation_shielding",
+        "dust_grime_abrasion"
+      ],
+      "properties": {
+        "structural_stress": {
+          "$ref": "#/$defs/GateResult"
+        },
+        "thermal_envelope": {
+          "$ref": "#/$defs/GateResult"
+        },
+        "radiation_shielding": {
+          "$ref": "#/$defs/GateResult"
+        },
+        "dust_grime_abrasion": {
+          "$ref": "#/$defs/GateResult"
+        }
+      }
+    },
+    "MassEmbodiedEnergyObjective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mass_kg", "embodied_energy_mj", "score", "direction"],
+      "properties": {
+        "mass_kg": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "embodied_energy_mj": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["minimize"]
+        }
+      }
+    },
+    "FabricationTimeObjective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit", "direction"],
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["hr"]
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["minimize"]
+        }
+      }
+    },
+    "DurabilityObjective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit", "direction"],
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["hr"]
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["maximize"]
+        }
+      }
+    },
+    "FunctionalOutputObjective": {
+      "type": "object",
+      "required": ["score", "unit", "direction"],
+      "properties": {
+        "habitable_volume_m3": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "crop_yield_kg_yr": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0.0
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["maximize"]
+        }
+      },
+      "additionalProperties": {
+        "type": ["number", "string"]
+      }
+    },
+    "Objectives": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mass_embodied_energy",
+        "fabrication_time_hr",
+        "durability_mtbf_hr",
+        "functional_output"
+      ],
+      "properties": {
+        "mass_embodied_energy": {
+          "$ref": "#/$defs/MassEmbodiedEnergyObjective"
+        },
+        "fabrication_time_hr": {
+          "$ref": "#/$defs/FabricationTimeObjective"
+        },
+        "durability_mtbf_hr": {
+          "$ref": "#/$defs/DurabilityObjective"
+        },
+        "functional_output": {
+          "$ref": "#/$defs/FunctionalOutputObjective"
+        }
+      }
+    },
+    "ParetoMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rank", "crowding_distance"],
+      "properties": {
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "crowding_distance": {
+          "type": "number",
+          "minimum": 0.0
+        }
+      }
+    },
+    "Fitness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "genome_id",
+        "invention_id",
+        "profile_id",
+        "evaluator_backend",
+        "qualified",
+        "disqualification_reasons",
+        "gates",
+        "objectives"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "enum": ["1.0.0"]
+        },
+        "genome_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invention_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile_id": {
+          "type": "string",
+          "enum": ["arctic_permafrost", "equatorial_arid", "lunar_martian"]
+        },
+        "body_preset": {
+          "type": "string",
+          "enum": ["earth_arctic", "earth_arid", "lunar_0.16g", "martian_0.38g"]
+        },
+        "evaluator_backend": {
+          "type": "string",
+          "minLength": 1
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "disqualification_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "gates": {
+          "$ref": "#/$defs/Gates"
+        },
+        "objectives": {
+          "$ref": "#/$defs/Objectives"
+        },
+        "pareto": {
+          "$ref": "#/$defs/ParetoMetrics"
+        },
+        "descriptors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "ArchiveCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["genome", "fitness"],
+      "properties": {
+        "genome": {
+          "$ref": "#/$defs/Genome"
+        },
+        "fitness": {
+          "$ref": "#/$defs/Fitness"
+        },
+        "cell_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bin_indices": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "MapElitesAxis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "min", "max", "bins"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "bins": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "MapElitesGrid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["axes", "cells"],
+      "properties": {
+        "axes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/MapElitesAxis"
+          }
+        },
+        "cells": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArchiveCandidate"
+          }
+        },
+        "coverage": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "qd_score": {
+          "type": "number",
+          "minimum": 0.0
+        }
+      }
+    },
+    "ProfileStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "total_evaluated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "qualified_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pareto_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "map_elites_coverage": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        }
+      }
+    },
+    "ProfileArchive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment", "candidates", "pareto_front", "map_elites"],
+      "properties": {
+        "environment": {
+          "$ref": "#/$defs/Environment"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArchiveCandidate"
+          }
+        },
+        "pareto_front": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArchiveCandidate"
+          }
+        },
+        "map_elites": {
+          "$ref": "#/$defs/MapElitesGrid"
+        },
+        "stats": {
+          "$ref": "#/$defs/ProfileStats"
+        }
+      }
+    }
+  }
+}
