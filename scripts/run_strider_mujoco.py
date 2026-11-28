@@ -138,6 +138,36 @@ def _stowed_stop_ctrl(model: "mujoco.MjModel") -> list[float]:
     return ctrls
 
 
+def receive_beacon_target(
+    model: "mujoco.MjModel",
+    data: "mujoco.MjData",
+    carrying: int,
+    next_cargo: int,
+) -> tuple[str, float, float]:
+    """Listen to live transponder beacons ('I am here') from green cargo or gold destination box."""
+    if carrying < 0 and next_cargo < 3:
+        sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"beacon_cargo_{next_cargo}")
+        if sid >= 0:
+            bx, by = float(data.site_xpos[sid][0]), float(data.site_xpos[sid][1])
+            # Approach 2.2m toward arena center from the beacon so STRIDER-M stops right beside the tray
+            ang = math.atan2(-by, -bx)
+            return (
+                f"BEACON cargo_{next_cargo} ('I am here' @ {bx:.1f},{by:.1f})",
+                bx + 2.2 * math.cos(ang),
+                by + 2.2 * math.sin(ang),
+            )
+    sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, "beacon_dest")
+    if sid >= 0:
+        bx, by = float(data.site_xpos[sid][0]), float(data.site_xpos[sid][1])
+        ang = math.atan2(-by, -bx)
+        return (
+            f"BEACON dest_box ('Drop here' @ {bx:.1f},{by:.1f})",
+            bx + 2.2 * math.cos(ang),
+            by + 2.2 * math.sin(ang),
+        )
+    return ARENA_WAYPOINTS[0]
+
+
 def _compute_skid_steer_ctrl(
     model: "mujoco.MjModel",
     data: "mujoco.MjData",
@@ -160,18 +190,21 @@ def _compute_skid_steer_ctrl(
             ctrl_state["done_logged"] = True
         return _stowed_stop_ctrl(model), wp_idx
 
-    # Phase 1: SCAN FIRST & PLAN A* PATH (hold still, read 360° LiDAR, compute collision-free route)
+    # Phase 1: RECEIVE LIVE BEACON ("I am here"), SCAN 360° LiDAR & PLAN A* PATH
     scan_until = float(ctrl_state["scan_until"])
+    carrying = int(ctrl_state["carrying"])
+    next_cargo = int(ctrl_state["next_cargo"])
+    wp_name, tx, ty = receive_beacon_target(model, data, carrying, next_cargo)
+
     if sim_t < scan_until:
         if not ctrl_state["scan_logged"] and len(data.sensordata) >= 16:
             valid = [float(d) for d in data.sensordata[:16] if float(d) > 0.0]
             nearest = min(valid) if valid else 14.0
-            wp_name, gx, gy = ARENA_WAYPOINTS[wp_idx]
-            path = plan_astar_path((x, y), (gx, gy), ctrl_state["stuck_zones"], avoid_hazards=avoid_hazards)
+            path = plan_astar_path((x, y), (tx, ty), ctrl_state["stuck_zones"], avoid_hazards=avoid_hazards)
             ctrl_state["path"] = path
             print(
-                f"[t={sim_t:.1f}s] SCAN & A* PLAN -> {wp_name}: {len(path)} waypoints "
-                f"(nearest LiDAR={nearest:.2f}m, stuck_mem={len(ctrl_state['stuck_zones'])})"
+                f"[t={sim_t:.1f}s] BEACON RX -> {wp_name} | A* {len(path)} waypoints "
+                f"(nearest LiDAR={nearest:.2f}m)"
             )
             ctrl_state["scan_logged"] = True
         return _stowed_stop_ctrl(model), wp_idx
@@ -198,15 +231,13 @@ def _compute_skid_steer_ctrl(
                 ctrls.append(0.0)
         return ctrls, wp_idx
 
-    wp_name, tx, ty = ARENA_WAYPOINTS[wp_idx]
     if math.hypot(tx - x, ty - y) < 2.2:
-        next_cargo = int(ctrl_state["next_cargo"])
-        if wp_idx == 0 and carrying < 0 and next_cargo < 3:
+        if carrying < 0 and next_cargo < 3:
             ctrl_state["carrying"] = next_cargo
             ctrl_state["next_cargo"] = next_cargo + 1
             print(f"[t={sim_t:.1f}s] PICKUP: CORA-M grasped green cargo #{next_cargo} from Source Box!")
             wp_idx = 1
-        elif wp_idx == 1 and carrying >= 0:
+        elif carrying >= 0:
             drop_x, drop_y, drop_z = DEST_DROP_SPOTS[carrying % len(DEST_DROP_SPOTS)]
             j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
             if j_id >= 0:
