@@ -177,11 +177,13 @@ def _cdp_select_profile(
       }};
       const isExcludedForPreset = (val, text, el) => {{
         const v = (val || '').trim().toLowerCase();
+        const pLower = (preset || '').toLowerCase();
+        const dpre = (el && el.dataset ? (el.dataset.preset || el.dataset.bodyPreset || '') : '').trim().toLowerCase();
+        if (pLower && (v === pLower || dpre === pLower)) return false;
         if (v === 'lunar_martian') return true;
-        if (/lunar\\s*\\/\\s*martian/i.test(text || '')) return true;
+        if (/lunar\\s*\\/\\s*martian/i.test(text || '') && !dpre) return true;
         if (el && el.dataset) {{
           const dp = (el.dataset.profile || el.dataset.profileId || '').trim().toLowerCase();
-          const dpre = (el.dataset.preset || el.dataset.bodyPreset || '').trim().toLowerCase();
           if (dp === 'lunar_martian' && !dpre) return true;
         }}
         return false;
@@ -301,11 +303,12 @@ def _cdp_select_profile(
               }};
               const isExcludedForPreset = (val, text, el) => {{
                 const v = (val || '').trim().toLowerCase();
+                const dpre = (el && el.dataset ? (el.dataset.preset || el.dataset.bodyPreset || '') : '').trim().toLowerCase();
+                if (v === presetLower || dpre === presetLower) return false;
                 if (v === 'lunar_martian') return true;
-                if (/lunar\\s*\\/\\s*martian/i.test(text || '')) return true;
+                if (/lunar\\s*\\/\\s*martian/i.test(text || '') && !dpre) return true;
                 if (el && el.dataset) {{
                   const dp = (el.dataset.profile || el.dataset.profileId || '').trim().toLowerCase();
-                  const dpre = (el.dataset.preset || el.dataset.bodyPreset || '').trim().toLowerCase();
                   if (dp === 'lunar_martian' && !dpre) return true;
                 }}
                 return false;
