@@ -25,10 +25,10 @@ from invention_lab.environments import load_environment
 from invention_lab.mujoco_adapter import build_strider_mjcf
 from invention_lab.plugins import get_plugin
 
-# Pick-and-Place Stations: Source Box (blue) -> Destination Box (gold)
-SOURCE_APPROACH = (4.1, -1.0)
-DEST_APPROACH = (-3.7, 5.0)
-DEST_DROP_SPOTS = ((-5.6, 5.4, 0.35), (-6.0, 5.0, 0.35), (-5.6, 4.6, 0.35))
+# Pick-and-Place Stations: Source Box (blue) -> Destination Box (gold) in 32m x 32m arena
+SOURCE_APPROACH = (7.6, -1.0)
+DEST_APPROACH = (-7.6, 5.5)
+DEST_DROP_SPOTS = ((-9.8, 5.9, 0.35), (-10.2, 5.5, 0.35), (-9.8, 5.1, 0.35))
 
 ARENA_WAYPOINTS: tuple[tuple[str, float, float], ...] = (
     ("Source Box (Pick Green Cargo)", SOURCE_APPROACH[0], SOURCE_APPROACH[1]),
@@ -37,13 +37,13 @@ ARENA_WAYPOINTS: tuple[tuple[str, float, float], ...] = (
 
 # Tip-over hazards & pitfall craters (x, y, safe_radius_m) matching mujoco_adapter.py
 HAZARD_ZONES: tuple[tuple[float, float, float], ...] = (
-    (3.8, 3.8, 2.6),
-    (-3.8, -4.5, 2.6),
-    (3.2, -3.2, 2.2),
-    (-2.8, 2.6, 2.2),
-    (0.5, 1.8, 2.0),
-    (-1.5, -3.5, 2.4),  # Pitfall Crater 1
-    (5.2, 5.2, 2.4),    # Pitfall Crater 2
+    (5.5, 7.5, 2.8),
+    (-5.5, -7.5, 2.8),
+    (4.5, -7.0, 2.4),
+    (-2.0, 8.5, 2.4),
+    (0.0, 2.0, 2.3),
+    (-2.5, -4.5, 2.5),  # Pitfall Crater 1
+    (8.0, 8.0, 2.5),    # Pitfall Crater 2
 )
 
 
@@ -55,7 +55,7 @@ def plan_astar_path(
 ) -> list[tuple[float, float]]:
     """Compute a collision-free 2D A* path on a 0.5m occupancy grid inside [-10m, +10m]."""
     res = 0.5
-    bound = 10.0
+    bound = 13.5
 
     def to_cell(x: float, y: float) -> tuple[int, int]:
         return (int(round(max(-bound, min(bound, x)) / res)), int(round(max(-bound, min(bound, y)) / res)))
@@ -117,6 +117,27 @@ def plan_astar_path(
     return [goal_xy]
 
 
+STOWED_CORA_POSE = (0.0, -0.35, -0.9, 0.3)
+
+
+def _stowed_stop_ctrl(model: "mujoco.MjModel") -> list[float]:
+    """Zero wheel drive/steer while holding CORA-M rock-solid in its stowed pose."""
+    ctrls = []
+    for i in range(model.nu):
+        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
+        if name == "cora_act_yaw":
+            ctrls.append(STOWED_CORA_POSE[0])
+        elif name == "cora_act_shoulder":
+            ctrls.append(STOWED_CORA_POSE[1])
+        elif name == "cora_act_elbow":
+            ctrls.append(STOWED_CORA_POSE[2])
+        elif name == "cora_act_wrist":
+            ctrls.append(STOWED_CORA_POSE[3])
+        else:
+            ctrls.append(0.0)
+    return ctrls
+
+
 def _compute_skid_steer_ctrl(
     model: "mujoco.MjModel",
     data: "mujoco.MjData",
@@ -133,6 +154,12 @@ def _compute_skid_steer_ctrl(
     qw, qx, qy, qz = (float(data.qpos[3]), float(data.qpos[4]), float(data.qpos[5]), float(data.qpos[6]))
     yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
 
+    if int(ctrl_state["delivered"]) >= 3 and sim_t >= float(ctrl_state["cora_until"]):
+        if not ctrl_state.get("done_logged"):
+            print(f"[t={sim_t:.1f}s] MISSION COMPLETE: All 3/3 green cargo delivered to Gold Destination Box!")
+            ctrl_state["done_logged"] = True
+        return _stowed_stop_ctrl(model), wp_idx
+
     # Phase 1: SCAN FIRST & PLAN A* PATH (hold still, read 360° LiDAR, compute collision-free route)
     scan_until = float(ctrl_state["scan_until"])
     if sim_t < scan_until:
@@ -147,7 +174,7 @@ def _compute_skid_steer_ctrl(
                 f"(nearest LiDAR={nearest:.2f}m, stuck_mem={len(ctrl_state['stuck_zones'])})"
             )
             ctrl_state["scan_logged"] = True
-        return [0.0] * model.nu, wp_idx
+        return _stowed_stop_ctrl(model), wp_idx
 
     # Phase 2: CORA-M ARM PICKUP / DROP-OFF at Source or Destination Box
     cora_until = float(ctrl_state["cora_until"])
@@ -193,13 +220,13 @@ def _compute_skid_steer_ctrl(
             print(f"[t={sim_t:.1f}s] DELIVERED: CORA-M placed green cargo #{carrying} into Destination Box ({delivered}/3)!")
             ctrl_state["carrying"] = -1
             wp_idx = 0
-        ctrl_state["cora_until"] = sim_t + 2.2
-        ctrl_state["scan_until"] = sim_t + 2.8
+        ctrl_state["cora_until"] = sim_t + 1.2
+        ctrl_state["scan_until"] = sim_t + 1.25
         ctrl_state["scan_logged"] = False
-        return [0.0] * model.nu, wp_idx
+        return _stowed_stop_ctrl(model), wp_idx
 
     # Detect stall or fence proximity -> learn stuck spot, reverse, then re-scan
-    near_fence = abs(x) > 10.0 or abs(y) > 10.0
+    near_fence = abs(x) > 13.8 or abs(y) > 13.8
     stall_start = float(ctrl_state["stall_start"])
     recover_until = float(ctrl_state["recover_until"])
     if speed < 0.10 and sim_t > scan_until + 1.0 and sim_t > recover_until:
@@ -245,13 +272,13 @@ def _compute_skid_steer_ctrl(
         err = math.atan2(math.sin(desired_yaw - yaw), math.cos(desired_yaw - yaw))
         turn = max(-1.0, min(1.0, err * 1.8))
 
-        if abs(err) > 0.6:
+        if abs(err) > 1.1:
             fwd = 0.0
-        elif speed > 1.6:
+        elif speed > 3.2:
             fwd = 0.0
         else:
-            fwd = base_torque * max(0.30, 1.0 - 0.65 * abs(turn))
-        diff = base_torque * 1.4 * turn
+            fwd = base_torque * max(0.45, 1.0 - 0.5 * abs(turn))
+        diff = base_torque * 1.6 * turn
 
     steer_angle = max(-0.52, min(0.52, (diff / max(1.0, base_torque)) * 0.45))
     ctrls = []
@@ -286,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--variant", default=None, help="e.g. lunar_0.16g or martian_0.38g")
     parser.add_argument("--duration", type=float, default=6.0, help="Simulation duration in seconds")
-    parser.add_argument("--drive-torque", type=float, default=75.0, help="Wheel drive torque (N*m)")
+    parser.add_argument("--drive-torque", type=float, default=110.0, help="Wheel drive torque (N*m)")
     parser.add_argument("--no-hazard-avoid", action="store_true", help="Disable hazard avoidance to test tip-over")
     parser.add_argument("--out", default="strider_m_rollout.mp4", help="Output MP4 path for --mode video")
     args = parser.parse_args(argv)
@@ -315,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
                 "stall_start": -1.0,
                 "recover_until": -1.0,
                 "cora_until": -1.0,
-                "scan_until": 1.8,
+                "scan_until": 0.4,
                 "scan_logged": False,
                 "stuck_zones": [],
                 "path": [],
@@ -328,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
             while viewer.is_running():
                 step_start = time.time()
                 sim_t = float(data.time)
-                if sim_t > 0.8:
+                if sim_t > 0.3:
                     ctrls, wp_idx = _compute_skid_steer_ctrl(
                         model,
                         data,
@@ -339,6 +366,8 @@ def main(argv: list[str] | None = None) -> int:
                         avoid_hazards=not args.no_hazard_avoid,
                     )
                     data.ctrl[:] = ctrls
+                else:
+                    data.ctrl[:] = _stowed_stop_ctrl(model)
                 # Keep grasped green cargo locked to CORA-M toolhead while transporting
                 carrying = int(ctrl_state["carrying"])
                 if carrying >= 0:
