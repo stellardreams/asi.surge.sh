@@ -171,6 +171,23 @@ def receive_beacon_target(
     return ARENA_WAYPOINTS[0]
 
 
+def _chassis_pose(model: "mujoco.MjModel", data: "mujoco.MjData") -> tuple[float, float, float, float, float, float, float]:
+    """Return (x, y, yaw, vx, vy, wz, qw) for the `chassis_free` joint (never cargo_0!)."""
+    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "chassis_free")
+    qadr = model.jnt_qposadr[j_id]
+    vadr = model.jnt_dofadr[j_id]
+    x, y = float(data.qpos[qadr]), float(data.qpos[qadr + 1])
+    qw, qx, qy, qz = (
+        float(data.qpos[qadr + 3]),
+        float(data.qpos[qadr + 4]),
+        float(data.qpos[qadr + 5]),
+        float(data.qpos[qadr + 6]),
+    )
+    yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+    vx, vy, wz = float(data.qvel[vadr]), float(data.qvel[vadr + 1]), float(data.qvel[vadr + 5])
+    return x, y, yaw, vx, vy, wz, qw
+
+
 def _compute_skid_steer_ctrl(
     model: "mujoco.MjModel",
     data: "mujoco.MjData",
@@ -181,12 +198,8 @@ def _compute_skid_steer_ctrl(
     avoid_hazards: bool = True,
 ) -> tuple[list[float], int]:
     """Scan-first 4-corner steering controller with 360° LiDAR and onboard stuck-spot memory."""
-    x, y = float(data.qpos[0]), float(data.qpos[1])
-    vx, vy = float(data.qvel[0]), float(data.qvel[1])
-    wz = float(data.qvel[5])
+    x, y, yaw, vx, vy, wz, _ = _chassis_pose(model, data)
     speed = math.hypot(vx, vy)
-    qw, qx, qy, qz = (float(data.qpos[3]), float(data.qpos[4]), float(data.qpos[5]), float(data.qpos[6]))
-    yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
 
     if int(ctrl_state["delivered"]) >= 3 and sim_t >= float(ctrl_state["cora_until"]):
         if not ctrl_state.get("done_logged"):
@@ -464,13 +477,14 @@ def main(argv: list[str] | None = None) -> int:
                     action = remote_cmd["action"]
                     carrying = int(remote_cmd["carrying"])
                     if action == "pickup" and carrying < 0:
+                        cx, cy, *_ = _chassis_pose(model, data)
                         best_c, best_d = -1, 4.0
                         for ci in range(3):
                             sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"beacon_cargo_{ci}")
                             if sid >= 0:
                                 d = math.hypot(
-                                    float(data.site_xpos[sid][0]) - float(data.qpos[0]),
-                                    float(data.site_xpos[sid][1]) - float(data.qpos[1]),
+                                    float(data.site_xpos[sid][0]) - cx,
+                                    float(data.site_xpos[sid][1]) - cy,
                                 )
                                 if d < best_d:
                                     best_c, best_d = ci, d
@@ -523,8 +537,8 @@ def main(argv: list[str] | None = None) -> int:
                 mujoco.mj_step(model, data)
                 step_count += 1
                 if step_count % 4 == 0:
-                    qw, qx, qy, qz = (float(data.qpos[3]), float(data.qpos[4]), float(data.qpos[5]), float(data.qpos[6]))
-                    yaw_deg = math.degrees(math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz)))
+                    cx, cy, cyaw, cvx, cvy, _, _ = _chassis_pose(model, data)
+                    yaw_deg = math.degrees(cyaw)
                     beacons = {}
                     for bname in ("beacon_cargo_0", "beacon_cargo_1", "beacon_cargo_2", "beacon_dest"):
                         sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, bname)
@@ -534,9 +548,9 @@ def main(argv: list[str] | None = None) -> int:
                         latest_state.update(
                             {
                                 "sim_t": round(sim_t, 2),
-                                "pos": [round(float(data.qpos[0]), 2), round(float(data.qpos[1]), 2)],
+                                "pos": [round(cx, 2), round(cy, 2)],
                                 "yaw_deg": round(yaw_deg, 1),
-                                "speed": round(math.hypot(float(data.qvel[0]), float(data.qvel[1])), 2),
+                                "speed": round(math.hypot(cvx, cvy), 2),
                                 "carrying": carrying,
                                 "delivered": remote_cmd["delivered"],
                                 "beacons": beacons,
