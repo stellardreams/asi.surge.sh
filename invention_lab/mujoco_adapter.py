@@ -98,18 +98,17 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
                     f'kp="180" ctrlrange="-0.55 0.55"/>'
                 )
 
-    # 360-degree 16-beam LiDAR ring (every 22.5 deg) mounted on the mast turret
+    # 360-degree 16-beam LiDAR ring (every 22.5 deg), tilted slightly downward to detect low boulders & wedges
     lidar_sites = []
     lidar_sensors = []
     n_beams = 16
     for bi in range(n_beams):
         ang = (2.0 * math.pi * bi) / n_beams
-        # In MuJoCo, rangefinder shoots along site +Z; euler="0 1.5708 ang" points +Z horizontally at azimuth ang
         sx = 0.16 * math.cos(ang)
         sy = 0.16 * math.sin(ang)
         lidar_sites.append(
-            f'      <site name="lidar_{bi:02d}" pos="{sx:.4f} {sy:.4f} {half_z + 0.44:.4f}" '
-            f'euler="0 1.5708 {ang:.4f}" size="0.02" rgba="0 1 0.6 0.8"/>'
+            f'      <site name="lidar_{bi:02d}" pos="{sx:.4f} {sy:.4f} {half_z + 0.12:.4f}" '
+            f'zaxis="{math.cos(ang):.4f} {math.sin(ang):.4f} -0.14" size="0.02" rgba="0 1 0.6 0.8"/>'
         )
         lidar_sensors.append(
             f'    <rangefinder name="rf_{bi:02d}" site="lidar_{bi:02d}" cutoff="14.0"/>'

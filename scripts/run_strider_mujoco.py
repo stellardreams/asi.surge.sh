@@ -49,54 +49,83 @@ def _compute_skid_steer_ctrl(
     data: "mujoco.MjData",
     wp_idx: int,
     base_torque: float,
-    ctrl_state: dict[str, float],
+    ctrl_state: dict[str, object],
     sim_t: float,
     avoid_hazards: bool = True,
 ) -> tuple[list[float], int]:
-    """Autonomous skid-steer controller: speed-capped turning, fence avoidance, and reverse recovery."""
+    """Scan-first 4-corner steering controller with 360° LiDAR and onboard stuck-spot memory."""
     x, y = float(data.qpos[0]), float(data.qpos[1])
     vx, vy = float(data.qvel[0]), float(data.qvel[1])
     speed = math.hypot(vx, vy)
     qw, qx, qy, qz = (float(data.qpos[3]), float(data.qpos[4]), float(data.qpos[5]), float(data.qpos[6]))
     yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
 
+    # Phase 1: SCAN FIRST (hold still, read 360° LiDAR, then plan before moving)
+    scan_until = float(ctrl_state["scan_until"])
+    if sim_t < scan_until:
+        if not ctrl_state["scan_logged"] and len(data.sensordata) >= 16:
+            valid = [float(d) for d in data.sensordata[:16] if float(d) > 0.0]
+            nearest = min(valid) if valid else 14.0
+            print(
+                f"[t={sim_t:.1f}s] SCANNING 360° LiDAR... nearest obstacle={nearest:.2f}m, "
+                f"learned_stuck_spots={len(ctrl_state['stuck_zones'])}"
+            )
+            ctrl_state["scan_logged"] = True
+        return [0.0] * model.nu, wp_idx
+
     _, tx, ty = ARENA_WAYPOINTS[wp_idx]
     if math.hypot(tx - x, ty - y) < 2.0:
         wp_idx = (wp_idx + 1) % len(ARENA_WAYPOINTS)
-        _, tx, ty = ARENA_WAYPOINTS[wp_idx]
+        ctrl_state["scan_until"] = sim_t + 0.8
+        ctrl_state["scan_logged"] = False
+        return [0.0] * model.nu, wp_idx
 
-    # Detect fence proximity or stall -> trigger 1.5s reverse-and-turn recovery
+    # Detect stall or fence proximity -> learn stuck spot, reverse, then re-scan
     near_fence = abs(x) > 10.0 or abs(y) > 10.0
-    if speed < 0.10 and sim_t > 2.0:
-        if ctrl_state["stall_start"] < 0:
+    stall_start = float(ctrl_state["stall_start"])
+    recover_until = float(ctrl_state["recover_until"])
+    if speed < 0.10 and sim_t > scan_until + 1.0 and sim_t > recover_until:
+        if stall_start < 0:
             ctrl_state["stall_start"] = sim_t
-        elif sim_t - ctrl_state["stall_start"] > 1.2:
-            ctrl_state["recover_until"] = sim_t + 1.5
+        elif sim_t - stall_start > 1.2:
+            stuck_zones = ctrl_state["stuck_zones"]
+            if not any(math.hypot(x - sx, y - sy) < 1.5 for sx, sy in stuck_zones):
+                stuck_zones.append((x, y))
+                print(f"[t={sim_t:.1f}s] MEMORY: Learned stuck spot at ({x:.1f}, {y:.1f}) — will avoid!")
+            ctrl_state["recover_until"] = sim_t + 1.6
+            ctrl_state["scan_until"] = sim_t + 2.3
+            ctrl_state["scan_logged"] = False
             ctrl_state["stall_start"] = -1.0
     else:
         ctrl_state["stall_start"] = -1.0
 
-    if near_fence and sim_t > ctrl_state["recover_until"]:
+    if near_fence and sim_t > float(ctrl_state["recover_until"]):
         ctrl_state["recover_until"] = sim_t + 1.4
 
-    if sim_t < ctrl_state["recover_until"]:
-        # Back away while turning toward arena center (0, 0)
+    if sim_t < float(ctrl_state["recover_until"]):
         to_center = math.atan2(-y, -x)
         err_c = math.atan2(math.sin(to_center - yaw), math.cos(to_center - yaw))
         turn_dir = 1.0 if err_c >= 0 else -1.0
-        fwd = -0.65 * base_torque
-        diff = 1.25 * base_torque * turn_dir
+        fwd = -0.75 * base_torque
+        diff = 1.35 * base_torque * turn_dir
     else:
         fx, fy = tx - x, ty - y
         norm = max(1e-6, math.hypot(fx, fy))
         fx, fy = fx / norm, fy / norm
-        # Soft repulsion starting at +-8.0m from +-12m fences
         if abs(x) > 8.0:
             fx -= math.copysign(3.0 * (abs(x) - 8.0), x)
         if abs(y) > 8.0:
             fy -= math.copysign(3.0 * (abs(y) - 8.0), y)
-        # Optional hazard-avoidance repulsion around steep wedges & tall boulders
         if avoid_hazards:
+            # Repel from learned stuck spots (onboard spatial memory)
+            for sx, sy in ctrl_state["stuck_zones"]:
+                dx, dy = x - sx, y - sy
+                d = math.hypot(dx, dy)
+                if 1e-4 < d < 3.0:
+                    push = 4.0 * (3.0 - d) / 3.0
+                    fx += (dx / d) * push
+                    fy += (dy / d) * push
+            # Repel from known tip-over hazards
             for hx, hy, hrad in HAZARD_ZONES:
                 dx, dy = x - hx, y - hy
                 d = math.hypot(dx, dy)
@@ -112,7 +141,7 @@ def _compute_skid_steer_ctrl(
                 d = float(data.sensordata[bi])
                 if 0.0 < d < 4.5:
                     world_ang = yaw + (2.0 * math.pi * bi) / n_beams
-                    push = 2.2 * (4.5 - d) / 4.5
+                    push = 2.4 * (4.5 - d) / 4.5
                     fx -= math.cos(world_ang) * push
                     fy -= math.sin(world_ang) * push
 
@@ -120,7 +149,6 @@ def _compute_skid_steer_ctrl(
         err = math.atan2(math.sin(desired_yaw - yaw), math.cos(desired_yaw - yaw))
         turn = max(-1.0, min(1.0, err * 1.8))
 
-        # Turn in place if heading error > ~35 deg; cap forward speed at 1.6 m/s
         if abs(err) > 0.6:
             fwd = 0.0
         elif speed > 1.6:
@@ -179,7 +207,14 @@ def main(argv: list[str] | None = None) -> int:
             viewer.cam.azimuth = 135.0
             start = time.time()
             wp_idx = 0
-            ctrl_state = {"stall_start": -1.0, "recover_until": -1.0, "flipped": 0.0}
+            ctrl_state: dict[str, object] = {
+                "stall_start": -1.0,
+                "recover_until": -1.0,
+                "scan_until": 1.8,
+                "scan_logged": False,
+                "stuck_zones": [],
+                "flipped": 0.0,
+            }
             step_count = 0
             while viewer.is_running():
                 step_start = time.time()
