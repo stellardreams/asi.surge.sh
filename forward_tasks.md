@@ -11,25 +11,25 @@
 ```text
 ╔════════════════════════════════════════════════════════════════════════════╗
 ║  ┌──────────────────────────────────────────────────────────────────────┐  ║
-║  │ ⏰ TIMESTAMP: 2026-11-27 23:10 EST / 04:10 UTC                       │  ║
-║  │ 🎯 PRIMARY TARGET: TASK-SIT-MAP-63                                   │  ║
+║  │ ⏰ TIMESTAMP: 2026-11-27 23:18 EST / 04:18 UTC                       │  ║
+║  │ 🎯 PRIMARY TARGET: TASK-RELEASE-PREP-134                             │  ║
 ║  │    Assignee: AGY (Gemini 3.8 Flash) & @genidma                       │  ║
 ║  │    Branch Sync: main & main-dev in sync                              │  ║
 ║  │    Active Repo: https://github.com/stellardreams/asi.surge.sh        │  ║
-║  │    Deliverable: SIT governance & requirements graph reconciliation   │  ║
-║  │    Parent Trackers: #63                                              │  ║
-║  │    In-Issue Search String ➡️ : 'TASK-SIT-MAP-63'                     │  ║
+║  │    Deliverable: v1.3.4 release audit, tag readiness & changelog seal │  ║
+║  │    Parent Trackers: #63, #5, #100, #116, #118, #119, #123            │  ║
+║  │    In-Issue Search String ➡️ : 'TASK-RELEASE-PREP-134'               │  ║
 ║  │    Focus Scope:                                                      │  ║
-║  │      • Reconcile high-level SIT governance graph with delivered plans│  ║
-║  │      • Link Mermaid graph in plans.html & governance-requirements    │  ║
-║  │      • Connect nodes to plan-amu-orbital/surface/regolith/manna/food │  ║
+║  │      • Audit all v1.3.4 engineering deliverables against ROADMAP.md  │  ║
+║  │      • Finalize docs/release_notes/v1.3.4-draft.md for sign-off      │  ║
+║  │      • Prepare clean v1.3.4 git release tag candidate                │  ║
 ║  └──────────────────────────────────────────────────────────────────────┘  ║
 ╚════════════════════════════════════════════════════════════════════════════╝
 ```
 
-#### 🎯 PRIMARY TARGET: TASK-SIT-MAP-63
-- **Lineage**: [#63](https://github.com/stellardreams/asi.surge.sh/issues/63) (`plans.html` & `amu.html` Showcase Reconciliation)
-- **In-Issue Search String ➡️** : `'TASK-SIT-MAP-63'`
+#### 🎯 PRIMARY TARGET: TASK-RELEASE-PREP-134
+- **Lineage**: [#63](https://github.com/stellardreams/asi.surge.sh/issues/63) · [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) · [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) · [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) · [#118](https://github.com/stellardreams/asi.surge.sh/issues/118) · [#119](https://github.com/stellardreams/asi.surge.sh/issues/119) · [#123](https://github.com/stellardreams/asi.surge.sh/issues/123)
+- **In-Issue Search String ➡️** : `'TASK-RELEASE-PREP-134'`
 - **Assignee**: `AGY` (`Gemini 3.8 Flash`) & `@genidma`
 
 ---
@@ -38,8 +38,9 @@
 
 | Priority | Task ID | Description | Status | Target |
 | :---: | :--- | :--- | :---: | :--- |
-| 🥇 | **TASK-SIT-MAP-63** | Map high-level SIT governance and requirements graph to concrete plans and website `plans.html` *(Gemini 3.8 Flash Low)* | 🟢 `ACTIVE` | [#63](https://github.com/stellardreams/asi.surge.sh/issues/63) / `plans.html` / `governance-requirements.html` |
-| 🥈 | **TASK-FEA-SHOWCASE-DOC-05** | Document Mars–Jupiter coupled FEA (#5), Sintered Regolith Shield FEA (#116), `STRIDER-M` `316L` Turret Collar FEA (#100), Manna Vault FEA (#119), & Andy Grove Bionic Hull Sentry Daemon in web showcase *(Gemini 3.8 Flash Low)* | 🏁 `DONE` | [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) / [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) / [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) / `amu.html` / `plans.html` |
+| 🥇 | **TASK-RELEASE-PREP-134** | Final audit of delivered v1.3.4 assets, release notes sealing, and git tag preparation *(Gemini 3.8 Flash Low)* | 🟢 `ACTIVE` | `ROADMAP.md` / `docs/release_notes/v1.3.4-draft.md` |
+| 🥈 | **TASK-SIT-MAP-63** | Reconciled SIT governance and requirements graph to concrete plans and website `plans.html` *(Gemini 3.8 Flash Low)* | 🏁 `DONE` | [#63](https://github.com/stellardreams/asi.surge.sh/issues/63) / `plans.html` |
+| 3️⃣ | **TASK-FEA-SHOWCASE-DOC-05** | Document Mars–Jupiter coupled FEA (#5), Sintered Regolith Shield FEA (#116), `STRIDER-M` `316L` Turret Collar FEA (#100), Manna Vault FEA (#119), & Andy Grove Bionic Hull Sentry Daemon in web showcase *(Gemini 3.8 Flash Low)* | 🏁 `DONE` | [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) / [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) / [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) / `amu.html` / `plans.html` |
 | 3️⃣ | **TASK-AMU-SURFACE-01** | AMU-Surface habitat modules, `NEMA 4X / IEC IP66-IP68` `316L` enclosures, sub-zero anti-adfreeze latches & `STRIDER-M` v2 turret collar coupled FEA delivered | 🏁 `DONE` | [`plans/plan-amu-surface.md`](plans/plan-amu-surface.md) / [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) / [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) |
 | 4️⃣ | **TASK-REGOLITH-SAFEGUARD-116**| AMU Self-Replication Protocol: In-Situ Asteroid Regolith Manufacturing, Step 0 Gate, `TLA+` Proof & Coupled FEA delivered | 🏁 `DONE` | [`plans/plan-regolith-self-replication-safeguard.md`](plans/plan-regolith-self-replication-safeguard.md) / [#116](https://github.com/stellardreams/asi.surge.sh/issues/116) |
 | 5️⃣ | **TASK-AMU-ORBITAL-01** | AMU Orbital manufacturing, MIL-STD-461G cryo umbilicals & Mars–Jupiter coupled FEA delivered | 🏁 `DONE` | [`plans/plan-amu-orbital.md`](plans/plan-amu-orbital.md) / [#5](https://github.com/stellardreams/asi.surge.sh/issues/5) |
@@ -52,6 +53,8 @@
 ---
 
 ### 🏆 Recently Completed Milestones
+
+- [x] **Strategic Architecture & Requirements Graph Reconciled (`TASK-SIT-MAP-63`)**: Modernized and expanded the live Mermaid system topology graph on `plans.html`, cleanly routing the 4 foundational governance pillars (*Orbital Stewardship, Interplanetary Foundations, Planetary Life Support, Global Prosperity*) directly into our 5 delivered engineering blueprints (`plan-amu-orbital.md`, `plan-regolith-self-replication-safeguard.md`, `plan-amu-surface.md`, `plan-earthen-bio-habitats.md`, `plan-food-security.md`) converging on decentralized space infrastructure and biosphere abundance. Issue #63. ✅
 
 - [x] **Multiphysics FEA Showcase, Living Blueprint Cards & Andy Grove Sentry Dedication Delivered (`TASK-FEA-SHOWCASE-DOC-05`)**: Integrated deep-space hull FEA (`amu_orbital_fea.png`) and sintered asteroid regolith shield FEA (`regolith_sintering_fea.png`) on `amu.html` (Option B), dedicated the Andy Grove Sentry Layer on `index.html`, added 5 living blueprint cards with visual thumbnails & verified FoS metrics to `plans.html`, and embedded visual header banners in `plan-amu-surface.md` and `plan-food-security.md`. Merged to `main` and deployed live to Surge (`7c37929`). Issues #5, #100, #116, #119, #123. ✅
 
