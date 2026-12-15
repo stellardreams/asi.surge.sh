@@ -73,8 +73,8 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "ws": "^8.21.0",
+    "ws": "^8.23.2",
     "serialize-javascript": "^7.0.5",
-    "node-forge": "^1.4.3"
+    "node-forge": "^1.4.4"
   }
 }
