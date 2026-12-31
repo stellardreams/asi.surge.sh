@@ -29,8 +29,8 @@ from invention_lab.mujoco_adapter import build_strider_mjcf
 from invention_lab.plugins import get_plugin
 
 # Pick-and-Place Stations: Source Box (blue) -> Destination Box (gold) in 32m x 32m arena
-SOURCE_APPROACH = (7.6, -1.0)
-DEST_APPROACH = (-7.6, 5.5)
+SOURCE_APPROACH = (6.0, -1.0)
+DEST_APPROACH = (-6.0, 5.5)
 DEST_DROP_SPOTS = ((-9.8, 5.9, 0.35), (-10.2, 5.5, 0.35), (-9.8, 5.1, 0.35))
 
 ARENA_WAYPOINTS: tuple[tuple[str, float, float], ...] = (
@@ -47,6 +47,8 @@ HAZARD_ZONES: tuple[tuple[float, float, float], ...] = (
     (0.0, 2.0, 2.3),
     (-2.5, -4.5, 2.5),  # Pitfall Crater 1
     (8.0, 8.0, 2.5),    # Pitfall Crater 2
+    (10.0, -1.0, 4.0),   # Source Box (blue cargo tray) footprint + clearance
+    (-10.0, 5.5, 4.0),   # Destination Box (gold cargo tray) footprint + clearance
 )
 
 
@@ -285,15 +287,15 @@ def _compute_skid_steer_ctrl(
             if not any(math.hypot(x - sx, y - sy) < 1.5 for sx, sy in stuck_zones):
                 stuck_zones.append((x, y))
                 print(f"[t={sim_t:.1f}s] MEMORY: Learned stuck spot at ({x:.1f}, {y:.1f}) — will avoid!")
-            ctrl_state["recover_until"] = sim_t + 1.6
-            ctrl_state["scan_until"] = sim_t + 2.3
+            ctrl_state["recover_until"] = sim_t + 2.5
+            ctrl_state["scan_until"] = sim_t + 3.5
             ctrl_state["scan_logged"] = False
             ctrl_state["stall_start"] = -1.0
     else:
         ctrl_state["stall_start"] = -1.0
 
     if near_fence and sim_t > float(ctrl_state["recover_until"]):
-        ctrl_state["recover_until"] = sim_t + 1.4
+        ctrl_state["recover_until"] = sim_t + 2.0
 
     if sim_t < float(ctrl_state["recover_until"]):
         to_center = math.atan2(-y, -x)
@@ -322,7 +324,7 @@ def _compute_skid_steer_ctrl(
                 d = float(data.sensordata[bi])
                 if 0.0 < d < 2.8:
                     world_ang = yaw + (2.0 * math.pi * bi) / 16
-                    push = 1.1 * (2.8 - d) / 2.8
+                    push = 1.5 * (3.5 - d) / 3.5
                     fx -= math.cos(world_ang) * push
                     fy -= math.sin(world_ang) * push
 

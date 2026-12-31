@@ -25,6 +25,8 @@ HAZARD_ZONES: tuple[tuple[float, float, float], ...] = (
     (0.0, 2.0, 2.5),
     (-2.5, -4.5, 2.5),
     (8.0, 8.0, 2.5),
+    (10.0, -1.0, 4.0),   # Source Box (blue cargo tray) footprint + clearance
+    (-10.0, 5.5, 4.0),   # Destination Box (gold cargo tray) footprint + clearance
 )
 
 
@@ -139,7 +141,7 @@ def drive_to(target_key: str, action: str, stuck_zones: list[tuple[float, float]
         if stall >= 4:
             stuck_zones.append((x, y))
             print(f"  [STALL] Learned ({x:.1f},{y:.1f}), reversing & re-planning A*...")
-            send_cmd({"fwd": -110.0, "steer": 0.4, "duration": 1.3})
+            send_cmd({"fwd": -120.0, "steer": 0.5, "duration": 1.5})
             time.sleep(1.1)
             st2 = get_state()
             path = plan_astar_path(tuple(st2["pos"]), goal, stuck_zones, avoid_hazards=True)
