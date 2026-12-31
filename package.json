@@ -75,6 +75,8 @@
   "overrides": {
     "ws": "^8.23.2",
     "serialize-javascript": "^7.0.5",
-    "node-forge": "^1.4.4"
+    "node-forge": "^1.5.0",
+    "zod": "^4.6.6",
+    "bn.js": "^4.12.3"
   }
 }
