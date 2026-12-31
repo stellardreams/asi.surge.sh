@@ -3,7 +3,7 @@
   "profile_id": "lunar_martian",
   "name": "Lunar / Martian Regolith (Lunar South Pole 0.16g)",
   "body_preset": "lunar_0.16g",
-  "description": "Extraterrestrial regolith regime defaulting to Lunar South Pole 0.16g (-180 C to +110 C vacuum, 420 mSv/yr radiation, 4.5 kV electrostatic abrasive regolith) with selectable Martian 0.38g variant.",
+  "description": "Extraterrestrial regolith regime defaulting to Lunar South Pole 0.16g (-180 C to +110 C vacuum, 420 mSv/yr radiation, 4.5 kV electrostatic abrasive regolith) with selectable Martian 0.38g, Microgravity 0.001g, Earth 1.0g, and High Gravity 2.0g variants.",
   "regime": {
     "gravity_m_s2": 1.625,
     "ambient_temp_min_c": -180.0,
@@ -86,6 +86,99 @@
       "survival_thresholds": {
         "min_structural_fos": 1.5,
         "max_bearing_pressure_kpa": 30.0,
+        "min_internal_temp_c": 10.0,
+        "max_internal_temp_c": 30.0,
+        "max_thermal_cycle_stress_ratio": 0.85,
+        "max_radiation_dose_msv_yr": 50.0,
+        "min_dust_seal_margin": 1.0
+      }
+    },
+    "microgravity_0.001g": {
+      "name": "Lunar / Martian Regolith (Microgravity 0.001g)",
+      "body_preset": "microgravity_0.001g",
+      "description": "Near-zero gravity orbital testing regime (0.001g, vacuum, 420 mSv/yr radiation).",
+      "regime": {
+        "gravity_m_s2": 0.00981,
+        "ambient_temp_min_c": -180.0,
+        "ambient_temp_max_c": 110.0,
+        "internal_target_min_c": 16.0,
+        "internal_target_max_c": 25.0,
+        "freeze_thaw_cycles_yr": 26,
+        "atmospheric_pressure_kpa": 0.0,
+        "snow_overburden_kpa": 0.0,
+        "wind_gust_m_s": 0.0,
+        "solar_flux_w_m2": 1361.0,
+        "radiation_unshielded_msv_yr": 420.0,
+        "dust_abrasion_index": 0.95,
+        "dust_particle_um": 20.0,
+        "electrostatic_regolith_kv": 4.5,
+        "soil_bearing_limit_kpa": 25.0
+      },
+      "survival_thresholds": {
+        "min_structural_fos": 1.5,
+        "max_bearing_pressure_kpa": 25.0,
+        "min_internal_temp_c": 10.0,
+        "max_internal_temp_c": 30.0,
+        "max_thermal_cycle_stress_ratio": 0.85,
+        "max_radiation_dose_msv_yr": 50.0,
+        "min_dust_seal_margin": 1.0
+      }
+    },
+    "earth_1.0g": {
+      "name": "Lunar / Martian Regolith (Earth Baseline 1.0g)",
+      "body_preset": "earth_1.0g",
+      "description": "Earth baseline gravity regime (1.0g, 101.325 kPa, -40 C to +50 C).",
+      "regime": {
+        "gravity_m_s2": 9.81,
+        "ambient_temp_min_c": -40.0,
+        "ambient_temp_max_c": 50.0,
+        "internal_target_min_c": 16.0,
+        "internal_target_max_c": 25.0,
+        "freeze_thaw_cycles_yr": 12,
+        "atmospheric_pressure_kpa": 101.325,
+        "snow_overburden_kpa": 0.0,
+        "wind_gust_m_s": 15.0,
+        "solar_flux_w_m2": 1361.0,
+        "radiation_unshielded_msv_yr": 3.0,
+        "dust_abrasion_index": 0.3,
+        "dust_particle_um": 10.0,
+        "electrostatic_regolith_kv": 0.5,
+        "soil_bearing_limit_kpa": 150.0
+      },
+      "survival_thresholds": {
+        "min_structural_fos": 1.5,
+        "max_bearing_pressure_kpa": 150.0,
+        "min_internal_temp_c": 10.0,
+        "max_internal_temp_c": 30.0,
+        "max_thermal_cycle_stress_ratio": 0.85,
+        "max_radiation_dose_msv_yr": 50.0,
+        "min_dust_seal_margin": 1.0
+      }
+    },
+    "high_gravity_2.0g": {
+      "name": "Lunar / Martian Regolith (High Gravity 2.0g)",
+      "body_preset": "high_gravity_2.0g",
+      "description": "High-gravity stress testing regime (2.0g, vacuum, 420 mSv/yr radiation).",
+      "regime": {
+        "gravity_m_s2": 19.62,
+        "ambient_temp_min_c": -180.0,
+        "ambient_temp_max_c": 110.0,
+        "internal_target_min_c": 16.0,
+        "internal_target_max_c": 25.0,
+        "freeze_thaw_cycles_yr": 26,
+        "atmospheric_pressure_kpa": 0.0,
+        "snow_overburden_kpa": 0.0,
+        "wind_gust_m_s": 0.0,
+        "solar_flux_w_m2": 1361.0,
+        "radiation_unshielded_msv_yr": 420.0,
+        "dust_abrasion_index": 0.95,
+        "dust_particle_um": 20.0,
+        "electrostatic_regolith_kv": 4.5,
+        "soil_bearing_limit_kpa": 25.0
+      },
+      "survival_thresholds": {
+        "min_structural_fos": 1.5,
+        "max_bearing_pressure_kpa": 25.0,
         "min_internal_temp_c": 10.0,
         "max_internal_temp_c": 30.0,
         "max_thermal_cycle_stress_ratio": 0.85,

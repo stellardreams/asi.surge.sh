@@ -18,11 +18,25 @@ REPOS_ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS_DIR = REPOS_ROOT / "schemas"
 
 VALID_PROFILE_IDS = ("arctic_permafrost", "equatorial_arid", "lunar_martian")
-VALID_BODY_PRESETS = ("earth_arctic", "earth_arid", "lunar_0.16g", "martian_0.38g")
+VALID_BODY_PRESETS = (
+    "earth_arctic",
+    "earth_arid",
+    "lunar_0.16g",
+    "martian_0.38g",
+    "microgravity_0.001g",
+    "earth_1.0g",
+    "high_gravity_2.0g",
+)
 PROFILE_BODY_PRESETS: dict[str, tuple[str, ...]] = {
     "arctic_permafrost": ("earth_arctic",),
     "equatorial_arid": ("earth_arid",),
-    "lunar_martian": ("lunar_0.16g", "martian_0.38g"),
+    "lunar_martian": (
+        "lunar_0.16g",
+        "martian_0.38g",
+        "microgravity_0.001g",
+        "earth_1.0g",
+        "high_gravity_2.0g",
+    ),
 }
 VALID_ORIGINS = ("nsga2", "map_elites", "manual", "playground", "seed")
 GATE_NAMES = (

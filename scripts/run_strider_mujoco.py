@@ -542,14 +542,17 @@ def main(argv: list[str] | None = None) -> int:
                         ctrls.append(fwd)
                 data.ctrl[:] = ctrls
 
-                if carrying >= 0:
-                    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
-                    tool_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cora_toolhead")
-                    if j_id >= 0 and tool_id >= 0:
-                        qadr, vadr = model.jnt_qposadr[j_id], model.jnt_dofadr[j_id]
-                        data.qpos[qadr : qadr + 3] = data.xpos[tool_id] + [0.0, 0.0, -0.18]
-                        data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
-                        data.qvel[vadr : vadr + 6] = 0.0
+                # Physical grasp/release via MuJoCo weld equality constraints (#133)
+                weld_ids = remote_cmd.get("weld_ids", {})
+                for ci in range(3):
+                    eq_id = weld_ids.get(ci)
+                    if eq_id is None:
+                        eq_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_EQUALITY, f"weld_cargo_{ci}")
+                        if eq_id >= 0:
+                            weld_ids[ci] = eq_id
+                            remote_cmd["weld_ids"] = weld_ids
+                    if eq_id >= 0:
+                        model.eq_active[eq_id] = 1 if carrying == ci else 0
 
                 mujoco.mj_step(model, data)
                 step_count += 1
@@ -627,17 +630,19 @@ def main(argv: list[str] | None = None) -> int:
                     data.ctrl[:] = ctrls
                 else:
                     data.ctrl[:] = _stowed_stop_ctrl(model)
-                # Keep grasped green cargo locked to CORA-M toolhead while transporting
+                # Physical grasp/release via MuJoCo weld equality constraints (#133)
                 carrying = int(ctrl_state["carrying"])
-                if carrying >= 0:
-                    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
-                    tool_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cora_toolhead")
-                    if j_id >= 0 and tool_id >= 0:
-                        qadr = model.jnt_qposadr[j_id]
-                        vadr = model.jnt_dofadr[j_id]
-                        data.qpos[qadr : qadr + 3] = data.xpos[tool_id] + [0.0, 0.0, -0.18]
-                        data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
-                        data.qvel[vadr : vadr + 6] = 0.0
+                weld_ids = ctrl_state.get("weld_ids", {})
+                for ci in range(3):
+                    eq_id = weld_ids.get(ci)
+                    if eq_id is None:
+                        eq_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_EQUALITY, f"weld_cargo_{ci}")
+                        if eq_id >= 0:
+                            weld_ids[ci] = eq_id
+                            ctrl_state["weld_ids"] = weld_ids
+                    if eq_id >= 0:
+                        # Activate weld when carrying this cargo, deactivate otherwise
+                        model.eq_active[eq_id] = 1 if carrying == ci else 0
                 mujoco.mj_step(model, data)
                 step_count += 1
                 qw = float(data.qpos[3])
@@ -658,11 +663,33 @@ def main(argv: list[str] | None = None) -> int:
     steps_per_frame = max(1, int(round(1.0 / (fps * model.opt.timestep))))
     n_frames = int(args.duration * fps)
 
+    # Gripper cycle schedule (frames): 0-1s open approach, 1-2s close, 2-3s lift, 3-4s open/drop, 4-end hold open
+    gripper_open_frames = set(range(0, int(1.0 * fps))) | set(range(int(3.0 * fps), n_frames))
+    gripper_close_frames = set(range(int(1.0 * fps), int(3.0 * fps)))
+
+    # Resolve weld equality IDs once
+    weld_ids = {}
+    for ci in range(3):
+        eq_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_EQUALITY, f"weld_cargo_{ci}")
+        if eq_id >= 0:
+            weld_ids[ci] = eq_id
+
     renderer = mujoco.Renderer(model, height=480, width=640)
     frames = []
     for frame_idx in range(n_frames):
+        # Gripper cycle: open for approach and after drop, closed during lift/transport
+        gripper_open = frame_idx in gripper_open_frames
+        for ci, eq_id in weld_ids.items():
+            model.eq_active[eq_id] = 0 if gripper_open else 1
+        gripper_ctrl = 0.035 if gripper_open else -0.035
+
         if frame_idx > int(0.8 * fps):
             data.ctrl[:] = args.drive_torque
+        # Set gripper actuator
+        for i in range(model.nu):
+            name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
+            if name == "cora_act_gripper":
+                data.ctrl[i] = gripper_ctrl
         for _ in range(steps_per_frame):
             mujoco.mj_step(model, data)
         renderer.update_scene(data)
