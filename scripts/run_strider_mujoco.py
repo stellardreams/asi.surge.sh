@@ -26,6 +26,7 @@ import mujoco  # type: ignore[import-not-found]
 
 from invention_lab.environments import load_environment
 from invention_lab.mujoco_adapter import build_strider_mjcf
+from invention_lab.nn_controller import TinyNNController, build_nn_inputs
 from invention_lab.plugins import get_plugin
 
 # Pick-and-Place Stations: Source Box (blue) -> Destination Box (gold) in 32m x 32m arena
@@ -392,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--drive-torque", type=float, default=110.0, help="Wheel drive torque (N*m)")
     parser.add_argument("--no-hazard-avoid", action="store_true", help="Disable hazard avoidance to test tip-over")
     parser.add_argument("--out", default="strider_m_rollout.mp4", help="Output MP4 path for --mode video")
+    parser.add_argument("--nn", action="store_true", help="Use neural network controller instead of PD/A*")
     args = parser.parse_args(argv)
 
     env = load_environment(args.profile, variant=args.variant)
@@ -522,27 +524,56 @@ def main(argv: list[str] | None = None) -> int:
                         remote_cmd["gripper_open"] = False
                         remote_cmd["action"] = None
 
-                ctrls = []
-                for i in range(model.nu):
-                    name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
-                    if name == "cora_act_yaw":
-                        ctrls.append(STOWED_CORA_POSE[0])
-                    elif name == "cora_act_shoulder":
-                        ctrls.append(STOWED_CORA_POSE[1])
-                    elif name == "cora_act_elbow":
-                        ctrls.append(STOWED_CORA_POSE[2])
-                    elif name == "cora_act_wrist":
-                        ctrls.append(STOWED_CORA_POSE[3])
-                    elif name == "cora_act_gripper":
-                        gripper_open = bool(remote_cmd.get("gripper_open", carrying < 0))
-                        ctrls.append(0.035 if gripper_open else -0.035)
-                    elif name.startswith("steer_f_"):
-                        ctrls.append(steer)
-                    elif name.startswith("steer_r_"):
-                        ctrls.append(-steer)
-                    else:
-                        ctrls.append(fwd)
-                data.ctrl[:] = ctrls
+                if nn_ctrl is not None:
+                    # Neural network controller (#136)
+                    x, y, yaw, vx, vy, wz, qw = _chassis_pose(model, data)
+                    speed = math.hypot(vx, vy)
+                    lidar = [float(d) for d in data.sensordata[:16]] if len(data.sensordata) >= 16 else [14.0] * 16
+                    nn_in = build_nn_inputs(lidar, x, y, yaw, speed)
+                    fwd_nn, steer_nn = nn_ctrl.forward(nn_in)
+                    ctrls = []
+                    for i in range(model.nu):
+                        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
+                        if name == "cora_act_yaw":
+                            ctrls.append(STOWED_CORA_POSE[0])
+                        elif name == "cora_act_shoulder":
+                            ctrls.append(STOWED_CORA_POSE[1])
+                        elif name == "cora_act_elbow":
+                            ctrls.append(STOWED_CORA_POSE[2])
+                        elif name == "cora_act_wrist":
+                            ctrls.append(STOWED_CORA_POSE[3])
+                        elif name == "cora_act_gripper":
+                            ctrls.append(-0.035 if carrying >= 0 else 0.035)
+                        elif name.startswith("steer_f_"):
+                            ctrls.append(steer_nn * 0.52)
+                        elif name.startswith("steer_r_"):
+                            ctrls.append(-steer_nn * 0.52)
+                        else:
+                            ctrls.append(fwd_nn * args.drive_torque)
+                    data.ctrl[:] = ctrls
+                else:
+                    ctrls = []
+                    for i in range(model.nu):
+                        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
+                        if name == "cora_act_yaw":
+                            ctrls.append(STOWED_CORA_POSE[0])
+                        elif name == "cora_act_shoulder":
+                            ctrls.append(STOWED_CORA_POSE[1])
+                        elif name == "cora_act_elbow":
+                            ctrls.append(STOWED_CORA_POSE[2])
+                        elif name == "cora_act_wrist":
+                            ctrls.append(STOWED_CORA_POSE[3])
+                        elif name == "cora_act_gripper":
+                            gripper_open = bool(remote_cmd.get("gripper_open", carrying < 0))
+                            ctrls.append(0.035 if gripper_open else -0.035)
+                        elif name.startswith("steer_f_"):
+                            ctrls.append(steer)
+                        elif name.startswith("steer_r_"):
+                            ctrls.append(-steer)
+                        else:
+                            ctrls.append(fwd)
+                    data.ctrl[:] = ctrls
+
 
                 # Physical grasp/release via MuJoCo weld equality constraints (#133)
                 # Falls back to kinematic cargo lock if equality elements are absent
@@ -618,6 +649,7 @@ def main(argv: list[str] | None = None) -> int:
             viewer.cam.azimuth = 135.0
             start = time.time()
             wp_idx = 0
+            nn_ctrl = TinyNNController() if args.nn else None
             ctrl_state: dict[str, object] = {
                 "stall_start": -1.0,
                 "recover_until": -1.0,
@@ -636,16 +668,45 @@ def main(argv: list[str] | None = None) -> int:
                 step_start = time.time()
                 sim_t = float(data.time)
                 if sim_t > 0.3:
-                    ctrls, wp_idx = _compute_skid_steer_ctrl(
-                        model,
-                        data,
-                        wp_idx,
-                        args.drive_torque,
-                        ctrl_state,
-                        sim_t,
-                        avoid_hazards=not args.no_hazard_avoid,
-                    )
-                    data.ctrl[:] = ctrls
+                    if nn_ctrl is not None:
+                        # Neural network controller (#136)
+                        x, y, yaw, vx, vy, wz, qw = _chassis_pose(model, data)
+                        speed = math.hypot(vx, vy)
+                        lidar = [float(d) for d in data.sensordata[:16]] if len(data.sensordata) >= 16 else [14.0] * 16
+                        nn_in = build_nn_inputs(lidar, x, y, yaw, speed)
+                        fwd_nn, steer_nn = nn_ctrl.forward(nn_in)
+                        ctrls = []
+                        for i in range(model.nu):
+                            name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
+                            if name == "cora_act_yaw":
+                                ctrls.append(STOWED_CORA_POSE[0])
+                            elif name == "cora_act_shoulder":
+                                ctrls.append(STOWED_CORA_POSE[1])
+                            elif name == "cora_act_elbow":
+                                ctrls.append(STOWED_CORA_POSE[2])
+                            elif name == "cora_act_wrist":
+                                ctrls.append(STOWED_CORA_POSE[3])
+                            elif name == "cora_act_gripper":
+                                carrying = int(ctrl_state.get("carrying", -1))
+                                ctrls.append(-0.035 if carrying >= 0 else 0.035)
+                            elif name.startswith("steer_f_"):
+                                ctrls.append(steer_nn * 0.52)
+                            elif name.startswith("steer_r_"):
+                                ctrls.append(-steer_nn * 0.52)
+                            else:
+                                ctrls.append(fwd_nn * args.drive_torque)
+                        data.ctrl[:] = ctrls
+                    else:
+                        ctrls, wp_idx = _compute_skid_steer_ctrl(
+                            model,
+                            data,
+                            wp_idx,
+                            args.drive_torque,
+                            ctrl_state,
+                            sim_t,
+                            avoid_hazards=not args.no_hazard_avoid,
+                        )
+                        data.ctrl[:] = ctrls
                 else:
                     data.ctrl[:] = _stowed_stop_ctrl(model)
                 # Physical grasp/release via MuJoCo weld equality constraints (#133)
