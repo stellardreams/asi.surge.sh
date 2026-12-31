@@ -222,10 +222,6 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         + "\n".join(wheel_bodies)
         + "\n    </body>\n"
         f'  </worldbody>\n'
-        # Weld equality constraints for physical cargo grasp/release (#133)
-        f'  <equality body1=\"cora_toolhead\" body2=\"cargo_0\"/>\n'
-        f'  <equality body1=\"cora_toolhead\" body2=\"cargo_1\"/>\n'
-        f'  <equality body1=\"cora_toolhead\" body2=\"cargo_2\"/>\n'
         f'  <actuator>\n'
         + "\n".join(actuators)
         + '\n    <position name="cora_act_yaw" joint="cora_yaw" kp="80" ctrlrange="-2.6 2.6"/>\n'

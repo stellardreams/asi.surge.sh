@@ -543,7 +543,9 @@ def main(argv: list[str] | None = None) -> int:
                 data.ctrl[:] = ctrls
 
                 # Physical grasp/release via MuJoCo weld equality constraints (#133)
+                # Falls back to kinematic cargo lock if equality elements are absent
                 weld_ids = remote_cmd.get("weld_ids", {})
+                use_weld = False
                 for ci in range(3):
                     eq_id = weld_ids.get(ci)
                     if eq_id is None:
@@ -552,7 +554,21 @@ def main(argv: list[str] | None = None) -> int:
                             weld_ids[ci] = eq_id
                             remote_cmd["weld_ids"] = weld_ids
                     if eq_id >= 0:
-                        model.eq_active[eq_id] = 1 if carrying == ci else 0
+                        use_weld = True
+                if use_weld:
+                    for ci in range(3):
+                        eq_id = weld_ids.get(ci, -1)
+                        if eq_id >= 0:
+                            model.eq_active[eq_id] = 1 if carrying == ci else 0
+                elif carrying >= 0:
+                    # Fallback: kinematic cargo lock to toolhead
+                    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
+                    tool_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cora_toolhead")
+                    if j_id >= 0 and tool_id >= 0:
+                        qadr, vadr = model.jnt_qposadr[j_id], model.jnt_dofadr[j_id]
+                        data.qpos[qadr : qadr + 3] = data.xpos[tool_id] + [0.0, 0.0, -0.18]
+                        data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
+                        data.qvel[vadr : vadr + 6] = 0.0
 
                 mujoco.mj_step(model, data)
                 step_count += 1
@@ -631,8 +647,10 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     data.ctrl[:] = _stowed_stop_ctrl(model)
                 # Physical grasp/release via MuJoCo weld equality constraints (#133)
+                # Falls back to kinematic cargo lock if equality elements are absent
                 carrying = int(ctrl_state["carrying"])
                 weld_ids = ctrl_state.get("weld_ids", {})
+                use_weld = False
                 for ci in range(3):
                     eq_id = weld_ids.get(ci)
                     if eq_id is None:
@@ -641,8 +659,22 @@ def main(argv: list[str] | None = None) -> int:
                             weld_ids[ci] = eq_id
                             ctrl_state["weld_ids"] = weld_ids
                     if eq_id >= 0:
-                        # Activate weld when carrying this cargo, deactivate otherwise
-                        model.eq_active[eq_id] = 1 if carrying == ci else 0
+                        use_weld = True
+                if use_weld:
+                    for ci in range(3):
+                        eq_id = weld_ids.get(ci, -1)
+                        if eq_id >= 0:
+                            model.eq_active[eq_id] = 1 if carrying == ci else 0
+                elif carrying >= 0:
+                    # Fallback: kinematic cargo lock to toolhead
+                    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"cargo_{carrying}_j")
+                    tool_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cora_toolhead")
+                    if j_id >= 0 and tool_id >= 0:
+                        qadr = model.jnt_qposadr[j_id]
+                        vadr = model.jnt_dofadr[j_id]
+                        data.qpos[qadr : qadr + 3] = data.xpos[tool_id] + [0.0, 0.0, -0.18]
+                        data.qpos[qadr + 3 : qadr + 7] = [1.0, 0.0, 0.0, 0.0]
+                        data.qvel[vadr : vadr + 6] = 0.0
                 mujoco.mj_step(model, data)
                 step_count += 1
                 qw = float(data.qpos[3])
