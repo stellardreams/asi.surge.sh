@@ -416,6 +416,7 @@ def main(argv: list[str] | None = None) -> int:
             "carrying": -1,
             "delivered": 0,
         }
+        nn_ctrl = TinyNNController() if args.nn else None
         latest_state: dict[str, object] = {"status": "starting"}
 
         class RemoteHandler(BaseHTTPRequestHandler):
