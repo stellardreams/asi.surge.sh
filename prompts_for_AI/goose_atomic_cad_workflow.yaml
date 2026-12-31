@@ -1,0 +1,84 @@
+# goose-recipe: Atomic CAD Workflow ("Brick-by-Brick")
+# Issue #128 — Standardized Atomic CAD Workflow for goose via OpenRouter
+# Target: parametric spaceship and orbital hardware geometry (OpenSCAD / build123d)
+
+name: atomic-cad-workflow
+version: "1.0.0"
+issue: 128
+description: >
+  4-bite Atomic CAD workflow for generating and verifying parametric
+  spaceship/orbital hardware geometry without exceeding context limits or
+  introducing geometry drift. Enforces modular file architecture, per-bite
+  verification gates, and Lead/Worker handoff conventions.
+
+file_architecture:
+  config: "config.scad | config.py"
+    description: "Global parametric dimensions, tolerances, and clearances."
+  interfaces: "interfaces.scad | interfaces.py"
+    description: "Coordinate anchors, mounting flanges, bounding envelopes (the API Contract)."
+  parts: "parts/<subsystem>.scad | parts/<subsystem>_build123d.py"
+    description: "Isolated subsystem geometry (e.g., engine_nacelle, truss_segment, docking_collar)."
+  main: "main.scad"
+    description: "Top-level assembly importing interfaces and verified parts."
+
+bites:
+  - id: bite_1
+    name: "Interface & Bounding Box Contract"
+    description: >
+      Create the part file with a placeholder bounding primitive matching
+      the exact mount coordinates in interfaces.* and verify clean compilation.
+    gate:
+      - "openscad -o /tmp/check.stl parts/<subsystem>.scad"
+      - "openscad -o /tmp/check_preview.png --imgsize=800,600 --viewall parts/<subsystem>.scad"
+  - id: bite_2
+    name: "Primary Macro Geometry"
+    description: >
+      Replace the bounding primitive with the core structural form using
+      parameters from config.*.
+    gate:
+      - "openscad -o /tmp/check.stl parts/<subsystem>.scad"
+  - id: bite_3
+    name: "Greebling & Surface Detail"
+    description: >
+      Add secondary details (fins, panel lines, sensor mounts) behind a
+      toggle flag (detail = false;) for fast test renders.
+    gate:
+      - "openscad -o /tmp/check.stl parts/<subsystem>.scad"
+      - "openscad -o /tmp/check_preview.png --imgsize=800,600 --viewall parts/<subsystem>.scad"
+  - id: bite_4
+    name: "Boolean Cutouts & Manifold/Island Verification"
+    description: >
+      Subtract cavities/nozzles with proper overlap tolerances (+0.01) and
+      run deterministic geometry checks.
+    gate:
+      - "openscad -o /tmp/check.stl parts/<subsystem>.scad"
+      - "build123d: python <subsystem>_build123d.py (confirm zero UNEXPECTED floating islands and valid bounding boxes before export)"
+
+cli_gates:
+  openscad_compile_render:
+    command: "openscad -o /tmp/check.stl parts/<subsystem>.scad"
+    render_command: "openscad -o /tmp/check_preview.png --imgsize=800,600 --viewall parts/<subsystem>.scad"
+    pass_criteria: "Exit code 0, valid STL/PNG produced, no parser errors."
+  build123d_kernel_island:
+    command: "python <subsystem>_build123d.py"
+    pass_criteria: "Zero UNEXPECTED floating islands, valid bounding box, clean export."
+  manifold_check:
+    command: "openscad -o /tmp/check.stl parts/<subsystem>.scad"
+    pass_criteria: "Non-manifold geometry reported and resolved before commit."
+
+context_hygiene:
+  fresh_session_per_brick: true
+  commit_before_next: "Commit each verified part to Git and reset context before starting the next subsystem."
+  state_handoff: "Read and update forward_tasks.md (or subsystem STATUS.md) at the start and end of every session."
+  lead_worker_split:
+    lead:
+      role: "Interfaces & spatial math, REGISTRY.md updates"
+      models: ["Antigravity", "Gemini (higher-reasoning)"]
+    worker:
+      role: "Isolated parts/* geometry generation"
+      models: ["free models via goose subagents"]
+
+registration:
+  log_location: "cad_and_blender/REGISTRY.md"
+  pilot_subsystem: "modular truss or thruster block"
+  result_log: "Record pilot test outcome (pass/fail, model used, gates passed) in REGISTRY.md."

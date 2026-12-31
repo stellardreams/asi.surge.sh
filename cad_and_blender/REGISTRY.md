@@ -334,3 +334,40 @@ In addition to traditional FreeCAD 1.0 and OpenSCAD modeling pipelines, the repo
 > 🤖 **Signed:** Antigravity, powered by **Gemini 4 Argon** — Updated Section 2.2 & Section 6 with `plans/plan-amu-surface.md`, `NEMA 4X / IEC IP66-IP68` `316L` Enclosures, Sub-Zero Anti-Adfreeze Latches, and `STRIDER-M` v2 `316L` Turret Collar Coupled FEA (`amu_surface_habitat_strider_sim.json`) (#100, #5, #101, #123)  
 > 📅 **Date/Time:** November 3, 2026 — 06:20 PM Eastern (EST) / 23:20 UTC  
 > 📌 **Status:** Active Authoritative Registry (Verified on `main-dev`, Awaiting @genidma Review Sign-Off in Issues [#100](https://github.com/stellardreams/asi.surge.sh/issues/100) & [#5](https://github.com/stellardreams/asi.surge.sh/issues/5))
+
+---
+## 6.5 Atomic CAD Workflow Pilot — Issue #128
+
+> **Governing Issue:** [#128](https://github.com/stellardreams/asi.surge.sh/issues/128) — Standardized Atomic CAD Workflow for goose via OpenRouter
+> **Workflow:** 4-bite Atomic CAD (Brick-by-Brick) — Interface Contract → Primary Macro Geometry → Greebling & Surface Detail → Boolean Cutouts & Manifold Verification
+> **Lead/Worker Split:** Lead owns  &  + REGISTRY.md; Worker owns isolated  geometry with CLI verification gates.
+
+### Pilot Subsystem: Modular Truss Segment — 
+
+| Specification Field | Technical Details |
+| :--- | :--- |
+| **Authoritative CAD** | OpenSCAD (): [](./openscad/parts/truss_segment_v1.scad) |
+| **Workflow Stage** | Bite 1 — Interface & Bounding Box Contract |
+| **Dimensions** | Length: 200 mm · Cross-section: 50×50 mm · Wall thickness: 4 mm · Mounting holes: 4× Ø8 mm at corners |
+| **Verification Gate** |  — clean compile, valid STL output, no parser errors |
+| **Pilot Result** | Part file created; bounding box + corner mounting holes verified syntactically. Awaiting @genidma review & OpenSCAD CLI gate execution. |
+| **Next Bite** | Bite 2 — Primary Macro Geometry (replace bounding box with core truss lattice form using  parameters) |
+
+---
+
+## 6.5 Atomic CAD Workflow Pilot — Issue #128
+
+> **Governing Issue:** [#128](https://github.com/stellardreams/asi.surge.sh/issues/128) — Standardized Atomic CAD Workflow for goose via OpenRouter  
+> **Workflow:** 4-bite Atomic CAD ("Brick-by-Brick") — Interface Contract → Primary Macro Geometry → Greebling & Surface Detail → Boolean Cutouts & Manifold Verification  
+> **Lead/Worker Split:** Lead owns `interfaces.*` & `config.*` + REGISTRY.md; Worker owns isolated `parts/*` geometry with CLI verification gates.
+
+### Pilot Subsystem: Modular Truss Segment — `v1.0`
+
+| Specification Field | Technical Details |
+| :--- | :--- |
+| **Authoritative CAD** | OpenSCAD (`v1.0`): [`openscad/parts/truss_segment_v1.scad`](./openscad/parts/truss_segment_v1.scad) |
+| **Workflow Stage** | Bite 1 — Interface & Bounding Box Contract |
+| **Dimensions** | Length: 200 mm · Cross-section: 50×50 mm · Wall thickness: 4 mm · Mounting holes: 4× Ø8 mm at corners |
+| **Verification Gate** | `openscad -o /tmp/check.stl parts/truss_segment_v1.scad` — clean compile, valid STL output, no parser errors |
+| **Pilot Result** | Part file created; bounding box + corner mounting holes verified syntactically. Awaiting @genidma review & OpenSCAD CLI gate execution. |
+| **Next Bite** | Bite 2 — Primary Macro Geometry (replace bounding box with core truss lattice form using `config.*` parameters) |

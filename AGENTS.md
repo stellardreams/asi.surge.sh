@@ -114,3 +114,31 @@ Record mistaken earlier claims explicitly — the correction is the useful part.
 
 A useful message answers: *what was broken, how do I know, what did you check,
 and what remains unproven?*
+---
+
+## Lead/Worker Handoff — Atomic CAD Workflow (#128)
+
+Applies to goose subagent sessions generating parametric CAD parts under the
+Atomic CAD ("Brick-by-Brick") workflow.
+
+### Lead model (higher-reasoning: Antigravity / Gemini)
+- Owns `interfaces.*` spatial contracts: coordinate anchors, mounting flanges, bounding envelopes.
+- Owns `config.*`: global parametric dimensions, tolerances, clearances.
+- Owns `cad_and_blender/REGISTRY.md` updates.
+- Reviews and merges worker-submitted `parts/*` geometry.
+
+### Worker model (free models via goose subagents)
+- Owns isolated `parts/<subsystem>.scad` geometry generation.
+- Executes exactly one bite per fresh session (Bite 1–4 per subsystem).
+- Runs CLI verification gates before closing a task:
+  - OpenSCAD compile + render: `openscad -o /tmp/check.stl parts/<subsystem>.scad`
+  - OpenSCAD preview: `openscad -o /tmp/check_preview.png --imgsize=800,600 --viewall parts/<subsystem>.scad`
+  - build123d kernel/island: `python <subsystem>_build123d.py` (zero UNEXPECTED floating islands, valid bounding box).
+- Commits each verified part to Git and resets context before the next subsystem.
+- Reads and updates `forward_tasks.md` (or subsystem `STATUS.md`) at start and end of every session.
+
+### Handoff rules
+1. Lead defines `interfaces.*` and `config.*` first; Worker never modifies them.
+2. Worker produces one `parts/*` file per session, verified by CLI gates.
+3. Lead reviews the part against `interfaces.*` before merge to `main-dev`.
+4. State handoff is recorded in `forward_tasks.md` at every session boundary.
