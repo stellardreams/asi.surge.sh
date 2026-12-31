@@ -223,9 +223,9 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         + "\n    </body>\n"
         f'  </worldbody>\n'
         # Weld equality constraints for physical cargo grasp/release (#133)
-        f'  <equality name=\"weld_cargo_0\" type=\"weld\" body1=\"cora_toolhead\" body2=\"cargo_0\" active=\"false\" solref=\"0.002 1\" solimp=\"0.9 0.95 0.001 0.5 2\"/>\n'
-        f'  <equality name=\"weld_cargo_1\" type=\"weld\" body1=\"cora_toolhead\" body2=\"cargo_1\" active=\"false\" solref=\"0.002 1\" solimp=\"0.9 0.95 0.001 0.5 2\"/>\n'
-        f'  <equality name=\"weld_cargo_2\" type=\"weld\" body1=\"cora_toolhead\" body2=\"cargo_2\" active=\"false\" solref=\"0.002 1\" solimp=\"0.9 0.95 0.001 0.5 2\"/>\n'
+        f'  <equality type=\"weld\" body1=\"cora_toolhead\" body2=\"cargo_0\" solref=\"0.002 1\" solimp=\"0.9 0.95 0.001 0.5 2\"/>\n'
+        f'  <equality type=\"weld\" body1=\"cora_toolhead\" body2=\"cargo_1\" solref=\"0.002 1\" solimp=\"0.9 0.95 0.001 0.5 2\"/>\n'
+        f'  <equality type=\"weld\" body1=\"cora_toolhead\" body2=\"cargo_2\" solref=\"0.002 1\" solimp=\"0.9 0.95 0.001 0.5 2\"/>\n'
         f'  <actuator>\n'
         + "\n".join(actuators)
         + '\n    <position name="cora_act_yaw" joint="cora_yaw" kp="80" ctrlrange="-2.6 2.6"/>\n'
