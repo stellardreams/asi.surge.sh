@@ -440,6 +440,9 @@ def main(argv: list[str] | None = None) -> int:
                             remote_cmd["steer"] = 0.0
                             remote_cmd["until"] = 0.0
                             remote_cmd["action"] = None
+                        elif payload.get("action") in ("gripper_open", "gripper_close"):
+                            remote_cmd["action"] = payload["action"]
+                            remote_cmd["until"] = float(latest_state.get("sim_t", 0.0)) + 0.5
                         else:
                             if "fwd" in payload:
                                 remote_cmd["fwd"] = float(payload["fwd"])
@@ -508,6 +511,15 @@ def main(argv: list[str] | None = None) -> int:
                         remote_cmd["action"] = None
                     carrying = int(remote_cmd["carrying"])
 
+                    # Explicit gripper open/close commands
+                    action = remote_cmd["action"]
+                    if action == "gripper_open":
+                        remote_cmd["gripper_open"] = True
+                        remote_cmd["action"] = None
+                    elif action == "gripper_close":
+                        remote_cmd["gripper_open"] = False
+                        remote_cmd["action"] = None
+
                 ctrls = []
                 for i in range(model.nu):
                     name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, i) or ""
@@ -520,7 +532,8 @@ def main(argv: list[str] | None = None) -> int:
                     elif name == "cora_act_wrist":
                         ctrls.append(STOWED_CORA_POSE[3])
                     elif name == "cora_act_gripper":
-                        ctrls.append(-0.035 if carrying >= 0 else 0.035)
+                        gripper_open = bool(remote_cmd.get("gripper_open", carrying < 0))
+                        ctrls.append(0.035 if gripper_open else -0.035)
                     elif name.startswith("steer_f_"):
                         ctrls.append(steer)
                     elif name.startswith("steer_r_"):
@@ -557,6 +570,10 @@ def main(argv: list[str] | None = None) -> int:
                                 "speed": round(math.hypot(cvx, cvy), 2),
                                 "carrying": carrying,
                                 "delivered": remote_cmd["delivered"],
+                                "gripper_open": bool(remote_cmd.get("gripper_open", carrying < 0)),
+                                "gripper_pos": round(
+                                    -0.035 if not remote_cmd.get("gripper_open", carrying < 0) else 0.035, 4
+                                ),
                                 "beacons": beacons,
                                 "lidar_16": [round(float(d), 2) for d in data.sensordata[:16]],
                             }
