@@ -363,6 +363,8 @@ def _compute_skid_steer_ctrl(
             ctrls.append(cora_pose[2])
         elif name == "cora_act_wrist":
             ctrls.append(cora_pose[3])
+        elif name == "cora_act_gripper":
+            ctrls.append(-0.035 if carrying >= 0 else 0.035)
         elif name.startswith("steer_f_"):
             ctrls.append(steer_angle)
         elif name.startswith("steer_r_"):
@@ -517,6 +519,8 @@ def main(argv: list[str] | None = None) -> int:
                         ctrls.append(STOWED_CORA_POSE[2])
                     elif name == "cora_act_wrist":
                         ctrls.append(STOWED_CORA_POSE[3])
+                    elif name == "cora_act_gripper":
+                        ctrls.append(-0.035 if carrying >= 0 else 0.035)
                     elif name.startswith("steer_f_"):
                         ctrls.append(steer)
                     elif name.startswith("steer_r_"):

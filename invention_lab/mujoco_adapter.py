@@ -203,9 +203,18 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         f'              <joint name="cora_elbow" type="hinge" axis="0 1 0" range="-2.1 2.1" damping="3.0"/>\n'
         f'              <geom name="cora_forearm_link" type="capsule" fromto="0 0 0 0.65 0 0" size="0.052" mass="3.5" rgba="0.20 0.72 0.95 1"/>\n'
         f'              <body name="cora_toolhead" pos="0.65 0 0">\n'
-        f'                <joint name="cora_wrist" type="hinge" axis="0 1 0" range="-1.6 1.6" damping="1.5"/>\n'
+        f'                <joint name="cora_wrist" type="hinge" axis="0 1 0" range="-1.6 1.6" damping="1.5"/>'  # noqa
         f'                <geom name="cora_nozzle" type="cylinder" pos="0.10 0 0" euler="0 1.5708 0" size="0.045 0.10" mass="1.5" rgba="0.15 0.95 0.80 1"/>\n'
-        f'              </body>\n'
+        f'                <!-- Fixed finger of the two-finger gripper -->\n'
+        f'                <geom name="cora_finger_fixed" type="box" pos="0.15 0.030 0" size="0.015 0.012 0.05" mass="0.2" rgba="0.10 0.70 0.60 1"/>\n'
+        f'                <!-- Actuated jaw finger, slides on Y to open/close the gripper -->\n'
+        f'                <body name="cora_jaw" pos="0.15 0 0">\n'
+        f'                  <joint name="cora_gripper" type="slide" axis="0 1 0" range="-0.035 0.035" damping="1.0"/>'  # noqa
+        f'                  <geom name="cora_finger_jaw" type="box" pos="0 0 0" size="0.015 0.012 0.05" mass="0.2" rgba="0.10 0.80 0.70 1"/>\n'
+        f'                </body>\n'
+        f'                <!-- Grasp target site at the gripper tips -->\n'
+        f'                <site name="cora_grasp_site" pos="0.20 0 0" size="0.010" rgba="1.0 1.0 0.0 1.0"/>\n'
+        f'              </body>\n' # noqa
         f'            </body>\n'
         f'          </body>\n'
         f'        </body>\n'
@@ -219,6 +228,7 @@ def build_strider_mjcf(genome: dict[str, Any], environment: dict[str, Any]) -> s
         + '    <position name="cora_act_shoulder" joint="cora_shoulder" kp="120" ctrlrange="-1.2 1.4"/>\n'
         + '    <position name="cora_act_elbow" joint="cora_elbow" kp="90" ctrlrange="-2.1 2.1"/>\n'
         + '    <position name="cora_act_wrist" joint="cora_wrist" kp="50" ctrlrange="-1.6 1.6"/>\n'
+        + '    <position name="cora_act_gripper" joint="cora_gripper" kp="40" ctrlrange="-0.035 0.035"/>\n'
         + f'  </actuator>\n'
         f'  <sensor>\n'
         + "\n".join(lidar_sensors)
