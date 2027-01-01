@@ -50,6 +50,12 @@ whatever branch the PR's head points at.
    `fix/*`, `docs/*`, `ci/*` — and only once merged.
 4. **Never substitute another branch** for a missing protected one. Stop and
    ask.
+5. **Remote/Cloud Agent Promotion:** Without local GPG/SSH signing keys, open a PR from the existing protected `main-dev` to `main` and merge through GitHub only after `@genidma`'s explicit permission. Never create or substitute protected branches; if one is absent, stop and ask.
+   - lead implementation:
+       - Copilot, powered by Copilot SDK in VS Code
+   - supports:
+       - None
+   - 🤝 **Operator:** @genidma
 
 ### Recovery
 
@@ -142,3 +148,7 @@ Atomic CAD ("Brick-by-Brick") workflow.
 2. Worker produces one `parts/*` file per session, verified by CLI gates.
 3. Lead reviews the part against `interfaces.*` before merge to `main-dev`.
 4. State handoff is recorded in `forward_tasks.md` at every session boundary.
+
+> 🤖 **Signed:** Copilot, powered by Copilot SDK in VS Code
+> ✏️ **Updated:** Added remote/cloud PR promotion guidance using the existing protected branches and explicit requester permission.
+> 📅 **Date/Time:** January 1, 2027 — 6:19 AM EST / 11:19 UTC
